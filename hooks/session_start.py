@@ -2,8 +2,8 @@
 """Multi-runtime SessionStart hook for the Texter plugin.
 
 Supports Antigravity, Claude Code, Cursor, and Copilot CLI hook envelopes.
-Pins the active voice-profile.md (or voice_profile.yaml) at session start without
-blocking or failing startup on malformed stdin, missing files, or Windows cp1252 consoles.
+Hardened against oversized profiles, tag breakout, control characters, and
+local OS username/path leakage.
 """
 
 from __future__ import annotations
@@ -13,6 +13,9 @@ import os
 import re
 import sys
 from pathlib import Path
+
+MAX_PROFILE_BYTES = 8192
+TAG_BREAKOUT_RE = re.compile(r"</?texter_voice_anchor>|```", re.IGNORECASE)
 
 
 def _configure_utf8_stdio() -> None:
@@ -29,45 +32,55 @@ def _drain_stdin() -> None:
     """Read and discard hook stdin payload when non-interactive."""
     try:
         if not sys.stdin.isatty():
-            sys.stdin.read()
+            sys.stdin.read(65536)
     except Exception:
         pass
 
 
-def _resolve_profile_path(plugin_root: Path) -> Path | None:
+def _resolve_profile_source(plugin_root: Path) -> tuple[Path, str] | None:
     """Prefer $PLUGIN_DATA override; fall back to bundled voice-profile.md or .yaml."""
-    candidates: list[Path] = []
+    candidates: list[tuple[Path, str]] = []
     plugin_data = os.environ.get("PLUGIN_DATA", "").strip()
     if plugin_data:
         data_dir = Path(plugin_data)
         candidates.extend([
-            data_dir / "voice-profile.md",
-            data_dir / "voice_profile.yaml",
+            (data_dir / "voice-profile.md", "plugin_data"),
+            (data_dir / "voice_profile.yaml", "plugin_data"),
         ])
 
     candidates.extend([
-        plugin_root / "skills" / "texter" / "references" / "voice-profile.md",
-        plugin_root / "skills" / "texter" / "profiles" / "voice_profile.yaml",
+        (plugin_root / "skills" / "texter" / "references" / "voice-profile.md", "bundled"),
+        (plugin_root / "skills" / "texter" / "profiles" / "voice_profile.yaml", "bundled"),
     ])
-    for candidate in candidates:
+    for candidate, label in candidates:
         if candidate.is_file():
-            return candidate
+            return candidate, label
     return None
 
 
+def _sanitize_yaml_content(raw_text: str) -> str:
+    """Strip fence breakouts, tag breakouts, and non-printable control characters."""
+    cleaned = TAG_BREAKOUT_RE.sub("", raw_text)
+    cleaned = "".join(
+        ch for ch in cleaned if ch in ("\n", "\t") or (ord(ch) >= 32 and ord(ch) != 127)
+    )
+    lines = [
+        line
+        for line in cleaned.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    return "\n".join(lines).strip()
+
+
 def _extract_yaml_content(profile_path: Path) -> str:
-    """Extract clean YAML lines from either a .md fenced block or a .yaml file."""
-    raw_text = profile_path.read_text(encoding="utf-8")
+    """Read bounded profile text and extract sanitized YAML lines."""
+    raw_bytes = profile_path.read_bytes()[:MAX_PROFILE_BYTES]
+    raw_text = raw_bytes.decode("utf-8", errors="replace")
     if profile_path.suffix.lower() == ".md":
         match = re.search(r"```yaml\s*\n(.*?)\n```", raw_text, re.DOTALL | re.IGNORECASE)
         if match:
             raw_text = match.group(1)
-    cleaned_lines = [
-        line
-        for line in raw_text.splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    ]
-    return "\n".join(cleaned_lines).strip()
+    return _sanitize_yaml_content(raw_text)
 
 
 def _build_envelope(message: str) -> dict[str, object]:
@@ -89,7 +102,6 @@ def _build_envelope(message: str) -> dict[str, object]:
     if os.environ.get("COPILOT_CLI", "").strip():
         return {"additionalContext": message}
 
-    # Default / Antigravity envelope
     return {"injectSteps": [{"systemMessage": {"systemMessage": message}}]}
 
 
@@ -108,11 +120,12 @@ def main() -> int:
             if plugin_root_env
             else Path(__file__).resolve().parent.parent
         )
-        profile_path = _resolve_profile_path(plugin_root)
-        if profile_path is None:
+        resolved = _resolve_profile_source(plugin_root)
+        if resolved is None:
             print("{}")
             return 0
 
+        profile_path, source_label = resolved
         yaml_content = _extract_yaml_content(profile_path)
         if not yaml_content:
             print("{}")
@@ -120,7 +133,7 @@ def main() -> int:
 
         message = (
             f"<texter_voice_anchor>\n"
-            f"Texter plugin is active (profile: {profile_path.as_posix()}). "
+            f"Texter plugin is active (profile: {source_label}). "
             f"Activate the `texter` skill when humanizing, proofreading, predicting next "
             f"sentences, or parsing handwritten OCR notes. Keep this Voice State Block pinned:\n"
             f"```yaml\n{yaml_content}\n```\n"

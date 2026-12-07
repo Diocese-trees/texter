@@ -1,21 +1,34 @@
 : << 'CMDBLOCK'
 @echo off
-if "%~1"=="" (
+setlocal
+set "HOOK_DIR=%~dp0"
+set "TARGET_SCRIPT=%HOOK_DIR%session_start.py"
+if not exist "%TARGET_SCRIPT%" (
     echo {}
     exit /b 0
 )
-setlocal
-set "HOOK_DIR=%~dp0"
 
-where py >nul 2>nul
-if %ERRORLEVEL%==0 (
-    py -3 "%HOOK_DIR%%~1" %2 %3 %4 %5 %6 %7 %8 %9
+set "PY_EXE="
+if defined SystemRoot (
+    for /f "delims=" %%P in ('"%SystemRoot%\System32\where.exe" $PATH:python.exe 2^>nul') do (
+        if not defined PY_EXE (
+            if /i not "%%~dpP"=="%LOCALAPPDATA%\Microsoft\WindowsApps\" set "PY_EXE=%%P"
+        )
+    )
+)
+if defined PY_EXE (
+    "%PY_EXE%" "%TARGET_SCRIPT%"
     exit /b %ERRORLEVEL%
 )
 
-where python >nul 2>nul
-if %ERRORLEVEL%==0 (
-    python "%HOOK_DIR%%~1" %2 %3 %4 %5 %6 %7 %8 %9
+set "PY_LAUNCHER="
+if defined SystemRoot (
+    for /f "delims=" %%P in ('"%SystemRoot%\System32\where.exe" $PATH:py.exe 2^>nul') do (
+        if not defined PY_LAUNCHER set "PY_LAUNCHER=%%P"
+    )
+)
+if defined PY_LAUNCHER (
+    "%PY_LAUNCHER%" -3 "%TARGET_SCRIPT%"
     exit /b %ERRORLEVEL%
 )
 
@@ -24,18 +37,20 @@ exit /b 0
 CMDBLOCK
 
 case "$0" in
-  */*|*\*) SCRIPT_DIR="${0%[/\]*}" ;;
+  */*|*\\*) SCRIPT_DIR="${0%[/\\]*}" ;;
   *) SCRIPT_DIR="." ;;
 esac
-SCRIPT_NAME="$1"
-shift
+TARGET_SCRIPT="${SCRIPT_DIR}/session_start.py"
+if [ ! -f "$TARGET_SCRIPT" ]; then
+  printf '{}\n'
+  exit 0
+fi
 
 if command -v python3 >/dev/null 2>&1; then
-  exec python3 "${SCRIPT_DIR}/${SCRIPT_NAME}" "$@"
+  exec python3 "$TARGET_SCRIPT"
 elif command -v python >/dev/null 2>&1; then
-  exec python "${SCRIPT_DIR}/${SCRIPT_NAME}" "$@"
+  exec python "$TARGET_SCRIPT"
 else
-  printf '{}
-'
+  printf '{}\n'
   exit 0
 fi

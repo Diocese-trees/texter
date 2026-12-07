@@ -18,6 +18,16 @@ from typing import Any
 
 VALID_REGISTERS = ("Casual", "Editorial", "Academic", "Strategy")
 VALID_REGIONS = ("US", "UK", "PK-UK-Hybrid")
+MAX_TEXT_BYTES = 2 * 1024 * 1024
+MAX_PROFILE_BYTES = 64 * 1024
+
+FENCED_CODE_RE = re.compile(r"```.*?```", re.DOTALL)
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+DOUBLE_QUOTED_RE = re.compile(r'"[^"\n]*"')
+CLICHE_RE = re.compile(
+    r"\b(?:it['’]?s\s+)?not\s+(?:just|only)\b[^.!?\n]{1,80}[,;—-]\s*(?:it['’]?s|it\s+is)\b",
+    re.IGNORECASE,
+)
 
 # Curated unambiguous US <-> UK spelling pairs (base forms + common inflections).
 US_TO_UK_BASES: list[tuple[str, str]] = [
@@ -170,6 +180,13 @@ ABBREVIATIONS = (
     "no.",
     "al.",
 )
+ABBREVIATION_RES = [
+    re.compile(rf"(?i)\b{re.escape(abbr)}") for abbr in ABBREVIATIONS
+]
+ACADEMIC_CONTRACTION_RE = re.compile(
+    r"\b(?:" + "|".join(re.escape(c) for c in ACADEMIC_CONTRACTIONS) + r")\b",
+    re.IGNORECASE,
+)
 
 
 def _strip_yaml_comment_and_quotes(raw_val: str) -> Any:
@@ -199,14 +216,36 @@ def _strip_yaml_comment_and_quotes(raw_val: str) -> Any:
     return val
 
 
+def _read_bounded_text(path: Path, max_bytes: int, label: str) -> str:
+    """Read UTF-8 text from path while enforcing a hard byte size limit."""
+    size = path.stat().st_size
+    if size > max_bytes:
+        raise ValueError(f"{label} exceeds max allowed size ({size} > {max_bytes} bytes): {path}")
+    return path.read_text(encoding="utf-8")
+
+
 def _extract_yaml_lines(path: Path) -> list[str]:
     """Read YAML lines directly from .yaml or from a fenced ```yaml block in .md."""
-    raw_text = path.read_text(encoding="utf-8")
+    raw_text = _read_bounded_text(path, MAX_PROFILE_BYTES, "Profile file")
     if path.suffix.lower() == ".md":
         match = re.search(r"```yaml\s*\n(.*?)\n```", raw_text, re.DOTALL | re.IGNORECASE)
         if match:
             return match.group(1).splitlines()
     return raw_text.splitlines()
+
+
+def _parse_flow_mapping(raw_val: str) -> dict[str, Any]:
+    """Parse a single-line YAML flow mapping like { key: val, ... }."""
+    inner = raw_val.strip()[1:-1].strip()
+    result: dict[str, Any] = {}
+    if not inner:
+        return result
+    for pair in inner.split(","):
+        if ":" not in pair:
+            continue
+        k, v = pair.split(":", 1)
+        result[k.strip()] = _strip_yaml_comment_and_quotes(v.strip())
+    return result
 
 
 def parse_voice_profile(path: Path) -> dict[str, Any]:
@@ -258,8 +297,16 @@ def parse_voice_profile(path: Path) -> dict[str, Any]:
                 profile["sub_profiles"].setdefault(key, {})
             continue
 
-        val = _strip_yaml_comment_and_quotes(rest)
         path_keys = [name for _, name in section_stack]
+        if (
+            rest.startswith("{")
+            and rest.endswith("}")
+            and path_keys == ["voice_profile", "sub_profiles"]
+        ):
+            profile["sub_profiles"][key] = _parse_flow_mapping(rest)
+            continue
+
+        val = _strip_yaml_comment_and_quotes(rest)
 
         if path_keys == ["voice_profile"]:
             if key in ("default_region", "active_register"):
@@ -286,12 +333,7 @@ def check_hard_bans(text: str, hard_bans: list[str]) -> list[str]:
         if not ban_clean:
             continue
         if "x" in ban_clean.lower() and "not just" in ban_clean.lower():
-            # Match common "not just <anything>, it's / it is <anything>" clichés.
-            pattern = re.compile(
-                r"\b(?:it['’]?s\s+)?not\s+(?:just|only)\b[^.!?\n]{1,80}[,;—-]\s*(?:it['’]?s|it\s+is)\b",
-                re.IGNORECASE,
-            )
-            if pattern.search(text):
+            if CLICHE_RE.search(text):
                 hits.append(ban_clean)
             continue
 
@@ -304,11 +346,7 @@ def check_hard_bans(text: str, hard_bans: list[str]) -> list[str]:
             hits.append(ban_clean)
 
     # Always enforce the rhetorical cliché check even if omitted from custom bans.
-    cliche_pat = re.compile(
-        r"\b(?:it['’]?s\s+)?not\s+(?:just|only)\b[^.!?\n]{1,80}[,;—-]\s*(?:it['’]?s|it\s+is)\b",
-        re.IGNORECASE,
-    )
-    if cliche_pat.search(text) and not any("not just" in h.lower() for h in hits):
+    if CLICHE_RE.search(text) and not any("not just" in h.lower() for h in hits):
         hits.append("not just X, it's Y")
 
     return hits
@@ -317,10 +355,8 @@ def check_hard_bans(text: str, hard_bans: list[str]) -> list[str]:
 def split_sentences(text: str) -> list[str]:
     """Split prose into sentences while ignoring decimals and common abbreviations."""
     protected = text
-    for abbr in ABBREVIATIONS:
-        escaped = re.escape(abbr)
-        protected = re.sub(
-            rf"(?i)\b{escaped}",
+    for abbr_re in ABBREVIATION_RES:
+        protected = abbr_re.sub(
             lambda m: m.group(0).replace(".", "<DOT>"),
             protected,
         )
@@ -372,8 +408,10 @@ def check_em_dashes(text: str) -> dict[str, Any]:
 
 
 def check_spelling_bleed(text: str, region: str) -> list[dict[str, str]]:
-    """Detect unambiguous US vs UK spelling mismatches for the active region."""
-    tokens = re.findall(r"\b[A-Za-z]+\b", text)
+    """Detect unambiguous US vs UK spelling mismatches outside inline code and direct quotes."""
+    prose = INLINE_CODE_RE.sub(" ", text)
+    prose = DOUBLE_QUOTED_RE.sub(" ", prose)
+    tokens = re.findall(r"\b[A-Za-z]+\b", prose)
     us_to_uk = {us: uk for us, uk in US_TO_UK_BASES}
     uk_to_us = {uk: us for us, uk in US_TO_UK_BASES}
 
@@ -400,18 +438,17 @@ def check_academic_contractions(text: str, register: str) -> list[str]:
         return []
     normalized = text.replace("’", "'")
     found: list[str] = []
-    for contraction in ACADEMIC_CONTRACTIONS:
-        pat = re.compile(rf"\b{re.escape(contraction)}\b", re.IGNORECASE)
-        for match in pat.finditer(normalized):
-            val = match.group(0)
-            if val not in found:
-                found.append(val)
+    for match in ACADEMIC_CONTRACTION_RE.finditer(normalized):
+        val = match.group(0)
+        if val not in found:
+            found.append(val)
     return found
 
 
 def check_ocr_tags(text: str) -> list[str]:
-    """Detect unresolved OCR uncertainty tags."""
-    matches = re.findall(r"\[(?:ILLEGIBLE|VERIFY|INFERRED)(?::[^\]]*)?\]", text)
+    """Detect unresolved OCR uncertainty tags outside inline code examples."""
+    prose = INLINE_CODE_RE.sub(" ", text)
+    matches = re.findall(r"\[(?:ILLEGIBLE|VERIFY|INFERRED)(?::[^\]]*)?\]", prose)
     return matches
 
 
@@ -438,12 +475,13 @@ def run_audit(
         sub_cfg.get("region_override") or profile.get("default_region", "PK-UK-Hybrid")
     )
 
-    hard_bans_hits = check_hard_bans(text, profile.get("hard_bans", []))
-    variance = check_sentence_variance(text)
-    em_dashes = check_em_dashes(text)
-    spelling_bleed = check_spelling_bleed(text, region)
-    contractions = check_academic_contractions(text, register)
-    ocr_tags = check_ocr_tags(text)
+    prose_only = FENCED_CODE_RE.sub("\n", text)
+    hard_bans_hits = check_hard_bans(prose_only, profile.get("hard_bans", []))
+    variance = check_sentence_variance(prose_only)
+    em_dashes = check_em_dashes(prose_only)
+    spelling_bleed = check_spelling_bleed(prose_only, region)
+    contractions = check_academic_contractions(prose_only, register)
+    ocr_tags = check_ocr_tags(prose_only)
     invisible_marks = check_invisible_marks(text)
 
     issues: list[dict[str, Any]] = []
@@ -527,22 +565,30 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     args = parser.parse_args(argv)
 
-    if args.text is not None:
-        draft_text = args.text
-    elif args.file is not None:
-        draft_text = args.file.read_text(encoding="utf-8")
-    elif not sys.stdin.isatty():
-        draft_text = sys.stdin.read()
-    else:
-        parser.error("Provide --text, --file, or pipe draft text on stdin.")
-        return 2
+    try:
+        if args.text is not None:
+            if len(args.text.encode("utf-8")) > MAX_TEXT_BYTES:
+                raise ValueError(f"--text exceeds max allowed size ({MAX_TEXT_BYTES} bytes).")
+            draft_text = args.text
+        elif args.file is not None:
+            draft_text = _read_bounded_text(args.file, MAX_TEXT_BYTES, "Draft file")
+        elif not sys.stdin.isatty():
+            draft_text = sys.stdin.read(MAX_TEXT_BYTES + 1)
+            if len(draft_text.encode("utf-8")) > MAX_TEXT_BYTES:
+                raise ValueError(f"stdin exceeds max allowed size ({MAX_TEXT_BYTES} bytes).")
+        else:
+            parser.error("Provide --text, --file, or pipe draft text on stdin.")
+            return 2
 
-    report = run_audit(
-        text=draft_text,
-        profile_path=args.profile,
-        register_override=args.register,
-        region_override=args.region,
-    )
+        report = run_audit(
+            text=draft_text,
+            profile_path=args.profile,
+            register_override=args.register,
+            region_override=args.region,
+        )
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
     if args.json:
         print(json.dumps(report, indent=2))

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import importlib.util
 import os
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +45,10 @@ def main() -> int:
     run_audit = _load_audit_runner(plugin_root)
 
     client = genai.Client()
+    # Set TEXTER_DISABLE_STORAGE=1 to opt out of server-side interaction storage
+    # (`store=False` is recommended for single-turn confidential drafts; `store=True`
+    # is required when chaining turns via previous_interaction_id).
+    store_interactions = os.environ.get("TEXTER_DISABLE_STORAGE", "").strip() != "1"
 
     draft_to_humanize = (
         "Humanize this in Editorial register, PK-UK-Hybrid region:\n\n"
@@ -61,6 +64,7 @@ def main() -> int:
         model="gemini-4-hydrogen",
         system_instruction=system_instruction,
         input=draft_to_humanize,
+        store=store_interactions,
     )
     print("=== Turn 1 (Humanized Draft) ===")
     print(turn1.output_text)
@@ -74,7 +78,10 @@ def main() -> int:
     print("\n=== Deterministic Audit ===")
     print(audit_report)
 
-    # Turn 2: Stateful follow-up with previous_interaction_id.
+    if not store_interactions:
+        return 0
+
+    # Turn 2: Stateful follow-up with previous_interaction_id (requires store=True).
     # Re-specify system_instruction on every turn because it is interaction-scoped.
     turn2 = client.interactions.create(
         model="gemini-4-hydrogen",

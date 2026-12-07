@@ -2,6 +2,8 @@
 
 Active Voice State Block for Texter. Edit the YAML block below during calibration or when persisting `from now on ...` preferences.
 
+> **Privacy note:** Once calibrated with your name and real writing samples (`micro_samples`), keep your personal `voice-profile.md` out of public repositories—store it under `$PLUGIN_DATA/voice-profile.md` when available.
+
 ```yaml
 voice_profile:
   calibration_status: uncalibrated
