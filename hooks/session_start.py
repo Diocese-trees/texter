@@ -2,14 +2,15 @@
 """Multi-runtime SessionStart hook for the Texter plugin.
 
 Supports Antigravity, Claude Code, Cursor, and Copilot CLI hook envelopes.
-Pins the active voice_profile.yaml at session start without blocking or failing
-startup on malformed stdin, missing files, or Windows cp1252 consoles.
+Pins the active voice-profile.md (or voice_profile.yaml) at session start without
+blocking or failing startup on malformed stdin, missing files, or Windows cp1252 consoles.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -34,19 +35,39 @@ def _drain_stdin() -> None:
 
 
 def _resolve_profile_path(plugin_root: Path) -> Path | None:
-    """Prefer $PLUGIN_DATA/voice_profile.yaml if present; fall back to bundled profile."""
+    """Prefer $PLUGIN_DATA override; fall back to bundled voice-profile.md or .yaml."""
+    candidates: list[Path] = []
     plugin_data = os.environ.get("PLUGIN_DATA", "").strip()
     if plugin_data:
-        data_profile = Path(plugin_data) / "voice_profile.yaml"
-        if data_profile.is_file():
-            return data_profile
+        data_dir = Path(plugin_data)
+        candidates.extend([
+            data_dir / "voice-profile.md",
+            data_dir / "voice_profile.yaml",
+        ])
 
-    bundled_profile = (
-        plugin_root / "skills" / "texter" / "profiles" / "voice_profile.yaml"
-    )
-    if bundled_profile.is_file():
-        return bundled_profile
+    candidates.extend([
+        plugin_root / "skills" / "texter" / "references" / "voice-profile.md",
+        plugin_root / "skills" / "texter" / "profiles" / "voice_profile.yaml",
+    ])
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
     return None
+
+
+def _extract_yaml_content(profile_path: Path) -> str:
+    """Extract clean YAML lines from either a .md fenced block or a .yaml file."""
+    raw_text = profile_path.read_text(encoding="utf-8")
+    if profile_path.suffix.lower() == ".md":
+        match = re.search(r"```yaml\s*\n(.*?)\n```", raw_text, re.DOTALL | re.IGNORECASE)
+        if match:
+            raw_text = match.group(1)
+    cleaned_lines = [
+        line
+        for line in raw_text.splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    return "\n".join(cleaned_lines).strip()
 
 
 def _build_envelope(message: str) -> dict[str, object]:
@@ -92,11 +113,7 @@ def main() -> int:
             print("{}")
             return 0
 
-        raw_lines = profile_path.read_text(encoding="utf-8").splitlines()
-        cleaned_lines = [
-            line for line in raw_lines if line.strip() and not line.lstrip().startswith("#")
-        ]
-        yaml_content = "\n".join(cleaned_lines).strip()
+        yaml_content = _extract_yaml_content(profile_path)
         if not yaml_content:
             print("{}")
             return 0

@@ -2,9 +2,14 @@
 
 **Texter turns generic AI drafts, rough notes, and handwritten OCR scans into writing that sounds like you.** It strips out predictable phrasing, locks numbers and citations, and adapts cleanly across US, UK, and Pakistani-Hybrid registers without external Python dependencies.
 
-Two quick caveats before you start. CLI sessions need `/skills reload` (or a restart) after installation, and the local audit scripts require Python 3 on your `PATH`.
+Two quick caveats before you start. CLI sessions need `/skills reload` (or a restart) after installation, and uploading the full multi-platform repository zip directly into Gemini Web fails because Gemini Web requires `SKILL.md` at the root with only `.md` and `.py` files.
 
 ---
+
+## Which Package Do You Need?
+
+- **Gemini Web Skills upload (`gemini.google.com`):** Use `texter-gemini-upload.zip`, `texter-gemini-folder.zip`, or upload the `skills/texter/` folder directly. It places `SKILL.md` at the root and contains only `.md` and `.py` files. Do **not** upload the full multi-platform plugin zip (`texter-v2.0.zip`) into Gemini Web Skills.
+- **Gemini CLI / Antigravity / Claude Code / Codex:** Use the full repository (`texter/`) or `texter.skill`.
 
 ## What Is Inside
 
@@ -23,16 +28,16 @@ texter/
 ├── rules/texter-voice.md                  # Antigravity conditional rule (model_decision)
 ├── .cursor/rules/texter.mdc               # Cursor drop-in rule (alwaysApply: false)
 ├── adapters/
-│   ├── SYSTEM_PROMPT_SINGLE_FILE.md       # Self-contained prompt for Web LLMs & APIs
+│   ├── SYSTEM_PROMPT_SINGLE_FILE.md       # Self-contained prompt for Gems, Custom GPTs & APIs
 │   └── gemini_api_example.py              # Gemini 4 Interactions API + audit example
 ├── LICENSE                                # MIT License
-└── skills/texter/                         # Agent Skills Open Standard bundle
+└── skills/texter/                         # Clean .md + .py bundle (safe for Gemini Web upload)
     ├── SKILL.md
-    ├── profiles/voice_profile.yaml
     ├── references/
     │   ├── diagnostic.md
     │   ├── ocr-parser.md
-    │   └── region-register-matrix.md
+    │   ├── region-register-matrix.md
+    │   └── voice-profile.md
     └── scripts/audit_draft.py
 ```
 
@@ -42,16 +47,21 @@ texter/
 
 Pick your tool below. You only need the piece built for your environment.
 
-### 1. Gemini CLI (Recommended: Direct GitHub or `.skill` File)
+### 1. Gemini Web Skills (`gemini.google.com`)
+1. Download `texter-gemini-upload.zip` (or upload the `skills/texter/` folder directly).
+2. In Gemini Web, open **Skills** and upload the zip or folder. Because `SKILL.md` sits at the root and every bundled file is `.md` or `.py`, metadata validation passes cleanly.
+3. Prefer a Gem instead? Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Gem Instructions**, optionally attach `skills/texter/references/voice-profile.md` under **Knowledge**, and click **Save**.
+
+### 2. Gemini CLI (Direct GitHub or `.skill` File)
 1. Install straight from GitHub:
    ```bash
    gemini skills install https://github.com/Diocese-trees/texter --path skills/texter --scope user
    ```
-   Or install from the downloaded `texter.skill` file at the root of this repository/archive:
+   Or install from `texter.skill` at the root of this repository:
    ```bash
    gemini skills install path/to/texter.skill --scope user
    ```
-   Want Antigravity and Gemini CLI to share one live `voice_profile.yaml`? Link instead:
+   Want Antigravity and Gemini CLI to share one live `voice-profile.md`? Link instead:
    ```bash
    gemini skills link path/to/texter/skills/texter --scope user
    ```
@@ -61,7 +71,7 @@ Pick your tool below. You only need the piece built for your environment.
    gemini extensions install https://github.com/Diocese-trees/texter
    ```
 
-### 2. Antigravity (Native Plugin)
+### 3. Antigravity (Native Plugin)
 1. Copy the `texter/` folder into your Antigravity plugins directory:
    - **Windows:** `%USERPROFILE%\.gemini\config\plugins\texter\`
    - **macOS / Linux:** `~/.gemini/config/plugins/texter/`
@@ -69,17 +79,12 @@ Pick your tool below. You only need the piece built for your environment.
 2. Restart or reload Antigravity.
 3. Open **Plugins Manager** and verify **Texter** is active. New sessions run `hooks/session_start.py` automatically to pin your voice profile.
 
-### 3. Claude Code
-1. Copy `skills/texter/` into `~/.claude/skills/texter/` (global) or `.claude/skills/texter/` (project).
-2. For full `SessionStart` voice anchoring and repo rules, also copy `hooks/` and `CLAUDE.md` (or use `.claude-plugin/plugin.json`).
+### 4. Claude Code & Claude.ai
+- **Claude Code:** Copy `skills/texter/` into `~/.claude/skills/texter/` (global) or `.claude/skills/texter/` (project). For `SessionStart` voice anchoring and repo rules, also copy `hooks/` and `CLAUDE.md` (or use `.claude-plugin/plugin.json`).
+- **Claude.ai Projects:** Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Project Instructions** (or upload `texter.skill` where skill upload is supported), and optionally add `skills/texter/references/voice-profile.md` to **Project Knowledge**.
 
-### 4. Web LLMs (Gemini Gems, ChatGPT Custom GPTs, Claude.ai Projects)
-Web chats cannot read local scripts. Use the single-file prompt instead:
-1. Open `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` and paste or upload it into **Instructions** (Gem Instructions, Custom GPT Instructions, or Claude Project Instructions).
-2. Optionally upload `skills/texter/profiles/voice_profile.yaml` into **Knowledge** so your calibrated rules stay handy.
-3. Save and start drafting.
-
-### 5. OpenAI Codex, Copilot CLI, Cursor, and Windsurf
+### 5. ChatGPT, OpenAI Codex, Copilot CLI, Cursor, and Windsurf
+- **ChatGPT (Custom GPTs / Projects):** Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Instructions**, and optionally upload `skills/texter/references/voice-profile.md` to **Knowledge**.
 - **Codex & Copilot CLI:** Copy `skills/texter/` into `~/.agents/skills/texter/` (or `.agents/skills/texter/`), and optionally drop `AGENTS.md` into your repository root.
 - **Cursor & Windsurf:** Drag `.cursor/rules/texter.mdc` into `.cursor/rules/` (`alwaysApply: false`), or drop `AGENTS.md` at the project root.
 
@@ -96,12 +101,12 @@ Web chats cannot read local scripts. Use the single-file prompt instead:
 
 ## Calibrate and Verify
 
-1. **Calibrate your voice:** Ask Texter to run the 8-question diagnostic (`skills/texter/references/diagnostic.md`) and paste 1 to 3 samples of your own writing. Texter fills `voice_profile.yaml` and flips `calibration_status` to `calibrated`.
+1. **Calibrate your voice:** Ask Texter to run the 8-question diagnostic (`skills/texter/references/diagnostic.md`) and paste 1 to 3 samples of your own writing. Texter fills `voice-profile.md` and flips `calibration_status` to `calibrated`.
 2. **Use natural triggers in chat:**
    - `rewrite all`: run the full 3-stage pipeline on your draft or accumulated fragments.
    - `what next?`: generate one direct continuation (plus an optional pivot when warranted) without repeating prior lines.
    - `lock`: freeze the current draft or active Region × Register setting.
-   - `from now on ...`: save a new preference or ban into `voice_profile.yaml`.
+   - `from now on ...`: save a new preference or ban into `voice-profile.md`.
    - `that's wrong` / `it should be...`: fix a targeted span without re-spinning untouched paragraphs.
 3. **Run the deterministic draft auditor:**
    ```bash
@@ -113,6 +118,7 @@ Web chats cannot read local scripts. Use the single-file prompt instead:
 
 ## Troubleshooting
 
+- **Gemini Web says `SKILL.md` is missing or files are incompatible:** You uploaded the full repository/plugin zip instead of the skill-only package. Upload `texter-gemini-upload.zip`, `texter-gemini-folder.zip`, or the `skills/texter/` folder directly.
 - **Skill missing after install in Gemini CLI:** Run `/skills reload` inside your active session, then `/skills list`.
 - **Windows symlink error on `gemini skills link`:** Use `gemini skills install path/to/texter.skill --scope user` instead. It copies the validated archive directly without needing Developer Mode symlinks.
 - **`python` missing or points to Python 2 on macOS/Linux:** Run `python3` instead of `python`.

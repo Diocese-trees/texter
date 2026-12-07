@@ -12,7 +12,7 @@ Texter strips away robotic predictability, symmetrical phrasing, and filler tran
 ## 2. Session Startup & Memory Anchor
 
 1. Load the active `voice_profile`:
-   - **Filesystem / Coding Agents:** Read [voice_profile.yaml](./profiles/voice_profile.yaml) first (in native plugin mode, the `SessionStart` hook pins it automatically and prefers `$PLUGIN_DATA/voice_profile.yaml` if present).
+   - **Filesystem / Coding Agents:** Read [voice-profile.md](./references/voice-profile.md) first (in native plugin mode, the `SessionStart` hook pins it automatically and prefers `$PLUGIN_DATA/voice-profile.md` if present).
    - **Stateless / Web LLMs (no filesystem):** Use the `voice_profile` YAML block pinned in session instructions or Project Knowledge; if none is provided, use Texter's baseline defaults (`PK-UK-Hybrid`, `Editorial`).
 2. Check `calibration_status`:
    - If `uncalibrated`: execute the user's immediate request using the active `baseline` and `sub_profiles` defaults, then briefly offer to run calibration using [diagnostic.md](./references/diagnostic.md) (or ask the 8 diagnostic questions inline if references aren't attached).
@@ -32,12 +32,12 @@ Execute every Humanize or Proofread task sequentially—never in a single overlo
    - Strip AI clichés, filler transitions, symmetrical 3-part triads, and moralizing wrap-ups.
    - Lock all numbers, dates, proper nouns, citations, and hedging qualifiers (`suggests` != `proves`) so zero facts or claims mutate.
 2. **Stage 2 — Voice & 2D Region × Register Injection:**
-   - Reconstruct sentence rhythm, connectors, and spelling/idioms using `voice_profile.yaml` and [region-register-matrix.md](./references/region-register-matrix.md).
-   - For drafts over 600 words, chunk by section and re-anchor on `voice_profile.yaml` for each chunk.
+   - Reconstruct sentence rhythm, connectors, and spelling/idioms using [voice-profile.md](./references/voice-profile.md) and [region-register-matrix.md](./references/region-register-matrix.md).
+   - For drafts over 600 words, chunk by section and re-anchor on `voice_profile` for each chunk.
 3. **Stage 3 — Mechanical Pass & Deterministic Audit:**
    - Fix objective grammar and spelling for the active register.
    - Tag any uncertain handwritten words with `[ILLEGIBLE: guess?]` and uncertain numbers/dates with `[VERIFY: value?]`.
-   - When shell execution is available, run [audit_draft.py](./scripts/audit_draft.py) (`--profile` defaults to `../profiles/voice_profile.yaml` relative to the script):
+   - When shell execution is available, run [audit_draft.py](./scripts/audit_draft.py) (`--profile` defaults to `../references/voice-profile.md` relative to the script):
      ```bash
      python scripts/audit_draft.py --register <Register> --region <Region> --text "<draft>"
      ```
@@ -58,9 +58,9 @@ Match the exact output shape for the requested mode:
 | :--- | :--- |
 | `rewrite all` | Run the full 3-stage Humanize pipeline on the accumulated buffer or full draft. |
 | `lock` | Freeze the current draft or lock the active `register` / `region` profile for subsequent turns. |
-| `from now on ...` | Persist the new rule, ban, or style preference into [voice_profile.yaml](./profiles/voice_profile.yaml) (or `$PLUGIN_DATA/voice_profile.yaml` if set). If running without filesystem access, update the active in-session YAML and output the updated block for the user to save. |
+| `from now on ...` | Persist the new rule, ban, or style preference into [voice-profile.md](./references/voice-profile.md) (or `$PLUGIN_DATA/voice-profile.md` if set). If running without filesystem access, update the active in-session YAML and output the updated block for the user to save. |
 | `what next?` | Run Anti-Parrot Next-Sentence Prediction on the active draft. |
-| `that's wrong` / `it should be...` | Apply surgical correction to the targeted span without re-spinning unrelated paragraphs; log recurring preferences into `voice_profile.yaml` if repeated. |
+| `that's wrong` / `it should be...` | Apply surgical correction to the targeted span without re-spinning unrelated paragraphs; log recurring preferences into `voice-profile.md` if repeated. |
 | `--deslop` | Chain with `deslopify` if installed in skills; otherwise run Stage 1 aggressive AI-slop stripping. |
 | `--clean-marks` | Chain with `remove-ai-marks` if installed; otherwise strip zero-width chars, soft hyphens, and non-breaking spaces. |
 | `--diff` | Chain with `documentator-x-v3` if relevant/installed, and append a concise bullet list of changes made. |
@@ -74,4 +74,4 @@ Match the exact output shape for the requested mode:
 | **Citation & Qualifier Mutation** | Rounded numbers, altered dates, or `"suggests"` turned into `"proves"` | Enforce Stage 1 Fact Lock before restructuring any sentence. |
 | **Prediction Parroting** | Next sentence repeats the previous sentence in different words | Classify prior rhetorical move first; advance to evidence, caveat, or consequence. |
 | **Silent OCR Hallucination** | Blurry word silently replaced with fluent high-probability guess | Mark inline with `[ILLEGIBLE: guess?]` or `[VERIFY: value?]`. |
-| **Lexical Anchor Stuffing** | Same favorite words repeated unnaturally across paragraphs | Anchor on verbatim `micro_samples` in `voice_profile.yaml` instead of keyword stuffing. |
+| **Lexical Anchor Stuffing** | Same favorite words repeated unnaturally across paragraphs | Anchor on verbatim `micro_samples` in `voice-profile.md` instead of keyword stuffing. |

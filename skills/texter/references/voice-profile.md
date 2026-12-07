@@ -1,3 +1,8 @@
+# Texter Voice Profile
+
+Active Voice State Block for Texter. Edit the YAML block below during calibration or when persisting `from now on ...` preferences.
+
+```yaml
 voice_profile:
   calibration_status: uncalibrated
   owner: "[Your Name]"
@@ -43,3 +48,4 @@ voice_profile:
       contractions: "selective"
       fragments: "minimal"
       regional_cadence: "strip"
+```

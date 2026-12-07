@@ -1,6 +1,6 @@
 # Texter Voice Diagnostic & 5-Bucket Calibration Protocol
 
-Use this guide when onboarding a user, running calibration from `calibration_status: uncalibrated`, or updating `profiles/voice_profile.yaml`.
+Use this guide when onboarding a user, running calibration from `calibration_status: uncalibrated`, or updating `references/voice-profile.md`.
 
 ---
 
@@ -54,10 +54,10 @@ Once the user provides diagnostic answers and/or writing samples:
    - Apply Noise vs. Identity Separation so raw shorthand does not leak into formal baselines.
    - Merge default bans with the user's Personal Cringe List into `baseline.hard_bans`.
 2. **Select Verbatim `micro_samples`:**
-   - Lift 2–3 real, representative sentences verbatim from the user's own samples into `baseline.micro_samples`. Never stuff keyword lists into `voice_profile.yaml`.
-3. **Populate & Persist `profiles/voice_profile.yaml`:**
+   - Lift 2–3 real, representative sentences verbatim from the user's own samples into `baseline.micro_samples`. Never stuff keyword lists into `voice-profile.md`.
+3. **Populate & Persist `references/voice-profile.md`:**
    - Update `owner`, `default_region`, `active_register`, `baseline`, and `sub_profiles`.
    - Set `calibration_status: calibrated`.
 4. **Run 1-Paragraph Live Verification:**
-   - Rewrite a short generic AI paragraph using the updated `voice_profile.yaml` and run `audit_draft.py`.
+   - Rewrite a short generic AI paragraph using the updated `voice-profile.md` and run `audit_draft.py`.
    - Ask the user to confirm or tweak (`that's wrong` / `it should be...`) before locking the profile.

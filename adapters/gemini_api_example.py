@@ -40,7 +40,7 @@ def main() -> int:
 
     plugin_root = Path(__file__).resolve().parent.parent
     system_prompt_path = plugin_root / "adapters" / "SYSTEM_PROMPT_SINGLE_FILE.md"
-    profile_path = plugin_root / "skills" / "texter" / "profiles" / "voice_profile.yaml"
+    profile_path = plugin_root / "skills" / "texter" / "references" / "voice-profile.md"
 
     system_instruction = system_prompt_path.read_text(encoding="utf-8")
     run_audit = _load_audit_runner(plugin_root)

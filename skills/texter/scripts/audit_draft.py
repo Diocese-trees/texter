@@ -199,8 +199,18 @@ def _strip_yaml_comment_and_quotes(raw_val: str) -> Any:
     return val
 
 
+def _extract_yaml_lines(path: Path) -> list[str]:
+    """Read YAML lines directly from .yaml or from a fenced ```yaml block in .md."""
+    raw_text = path.read_text(encoding="utf-8")
+    if path.suffix.lower() == ".md":
+        match = re.search(r"```yaml\s*\n(.*?)\n```", raw_text, re.DOTALL | re.IGNORECASE)
+        if match:
+            return match.group(1).splitlines()
+    return raw_text.splitlines()
+
+
 def parse_voice_profile(path: Path) -> dict[str, Any]:
-    """Parse needed fields from voice_profile.yaml using Python stdlib only."""
+    """Parse needed fields from voice-profile.md or voice_profile.yaml using stdlib only."""
     profile: dict[str, Any] = {
         "default_region": "PK-UK-Hybrid",
         "active_register": "Editorial",
@@ -210,7 +220,7 @@ def parse_voice_profile(path: Path) -> dict[str, Any]:
     if not path.is_file():
         return profile
 
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = _extract_yaml_lines(path)
     section_stack: list[tuple[int, str]] = []
     current_list_key: str | None = None
     current_list_indent: int = -1
@@ -504,9 +514,12 @@ def main(argv: list[str] | None = None) -> int:
             except Exception:
                 pass
 
-    default_profile = Path(__file__).resolve().parent.parent / "profiles" / "voice_profile.yaml"
+    skill_root = Path(__file__).resolve().parent.parent
+    md_profile = skill_root / "references" / "voice-profile.md"
+    yaml_profile = skill_root / "profiles" / "voice_profile.yaml"
+    default_profile = md_profile if md_profile.is_file() or not yaml_profile.is_file() else yaml_profile
     parser = argparse.ArgumentParser(description="Audit draft text against Texter voice rules.")
-    parser.add_argument("--profile", type=Path, default=default_profile, help="Path to voice_profile.yaml")
+    parser.add_argument("--profile", type=Path, default=default_profile, help="Path to voice-profile.md or voice_profile.yaml")
     parser.add_argument("--register", choices=VALID_REGISTERS, help="Active register override")
     parser.add_argument("--region", choices=VALID_REGIONS, help="Active region override")
     parser.add_argument("--file", type=Path, help="Read draft text from file")
