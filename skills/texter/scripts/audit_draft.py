@@ -1,0 +1,543 @@
+#!/usr/bin/env python3
+"""Deterministic draft auditor for the Texter Antigravity skill.
+
+Pure Python 3 standard library implementation (no PyYAML or third-party deps).
+Checks drafts against voice_profile.yaml constraints and 2D Region x Register rules.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import statistics
+import sys
+from pathlib import Path
+from typing import Any
+
+
+VALID_REGISTERS = ("Casual", "Editorial", "Academic", "Strategy")
+VALID_REGIONS = ("US", "UK", "PK-UK-Hybrid")
+
+# Curated unambiguous US <-> UK spelling pairs (base forms + common inflections).
+US_TO_UK_BASES: list[tuple[str, str]] = [
+    ("analyze", "analyse"),
+    ("behavior", "behaviour"),
+    ("behaviors", "behaviours"),
+    ("behavioral", "behavioural"),
+    ("canceled", "cancelled"),
+    ("canceling", "cancelling"),
+    ("catalog", "catalogue"),
+    ("center", "centre"),
+    ("centers", "centres"),
+    ("centered", "centred"),
+    ("color", "colour"),
+    ("colors", "colours"),
+    ("colored", "coloured"),
+    ("coloring", "colouring"),
+    ("defense", "defence"),
+    ("emphasize", "emphasise"),
+    ("emphasized", "emphasised"),
+    ("emphasizing", "emphasising"),
+    ("favor", "favour"),
+    ("favors", "favours"),
+    ("favored", "favoured"),
+    ("favorable", "favourable"),
+    ("favorite", "favourite"),
+    ("favorites", "favourites"),
+    ("flavor", "flavour"),
+    ("flavors", "flavours"),
+    ("honor", "honour"),
+    ("honors", "honours"),
+    ("honored", "honoured"),
+    ("humor", "humour"),
+    ("humorous", "humourous"),
+    ("labor", "labour"),
+    ("labors", "labours"),
+    ("maximize", "maximise"),
+    ("maximized", "maximised"),
+    ("maximizing", "maximising"),
+    ("minimize", "minimise"),
+    ("minimized", "minimised"),
+    ("minimizing", "minimising"),
+    ("modeling", "modelling"),
+    ("modeled", "modelled"),
+    ("neighbor", "neighbour"),
+    ("neighbors", "neighbours"),
+    ("neighborhood", "neighbourhood"),
+    ("offense", "offence"),
+    ("optimize", "optimise"),
+    ("optimized", "optimised"),
+    ("optimizing", "optimising"),
+    ("organization", "organisation"),
+    ("organizations", "organisations"),
+    ("organize", "organise"),
+    ("organized", "organised"),
+    ("organizes", "organises"),
+    ("organizing", "organising"),
+    ("prioritize", "prioritise"),
+    ("prioritized", "prioritised"),
+    ("prioritizes", "prioritises"),
+    ("prioritizing", "prioritising"),
+    ("realize", "realise"),
+    ("realized", "realised"),
+    ("realizes", "realises"),
+    ("realizing", "realising"),
+    ("recognize", "recognise"),
+    ("recognized", "recognised"),
+    ("recognizes", "recognises"),
+    ("recognizing", "recognising"),
+    ("summarize", "summarise"),
+    ("summarized", "summarised"),
+    ("summarizing", "summarising"),
+    ("theater", "theatre"),
+    ("traveling", "travelling"),
+    ("traveled", "travelled"),
+    ("utilize", "utilise"),
+    ("utilized", "utilised"),
+    ("utilizing", "utilising"),
+    ("visualize", "visualise"),
+    ("visualized", "visualised"),
+    ("visualizing", "visualising"),
+]
+
+ACADEMIC_CONTRACTIONS = (
+    "don't",
+    "can't",
+    "won't",
+    "it's",
+    "isn't",
+    "aren't",
+    "wasn't",
+    "weren't",
+    "they're",
+    "we're",
+    "you're",
+    "doesn't",
+    "didn't",
+    "haven't",
+    "hasn't",
+    "wouldn't",
+    "couldn't",
+    "shouldn't",
+    "i'm",
+    "let's",
+    "that's",
+    "there's",
+    "here's",
+    "who's",
+    "what's",
+    "i've",
+    "we've",
+    "they've",
+    "you've",
+    "i'll",
+    "we'll",
+    "they'll",
+    "you'll",
+    "i'd",
+    "we'd",
+    "they'd",
+    "you'd",
+    "hadn't",
+    "mustn't",
+)
+
+INVISIBLE_MARKS: dict[str, str] = {
+    "\u200b": "ZERO_WIDTH_SPACE (U+200B)",
+    "\u200c": "ZERO_WIDTH_NON_JOINER (U+200C)",
+    "\u200d": "ZERO_WIDTH_JOINER (U+200D)",
+    "\ufeff": "BOM_ZERO_WIDTH_NBSP (U+FEFF)",
+    "\u00ad": "SOFT_HYPHEN (U+00AD)",
+}
+
+ABBREVIATIONS = (
+    "e.g.",
+    "i.e.",
+    "etc.",
+    "vs.",
+    "dr.",
+    "mr.",
+    "mrs.",
+    "ms.",
+    "prof.",
+    "sr.",
+    "jr.",
+    "u.s.",
+    "u.k.",
+    "fig.",
+    "eq.",
+    "no.",
+    "al.",
+)
+
+
+def _strip_yaml_comment_and_quotes(raw_val: str) -> Any:
+    """Parse a scalar YAML value without external libraries."""
+    in_single = False
+    in_double = False
+    cleaned_chars: list[str] = []
+    for idx, ch in enumerate(raw_val):
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "#" and not in_single and not in_double:
+            if idx == 0 or raw_val[idx - 1].isspace():
+                break
+        cleaned_chars.append(ch)
+    val = "".join(cleaned_chars).strip()
+    if (val.startswith('"') and val.endswith('"')) or (
+        val.startswith("'") and val.endswith("'")
+    ):
+        return val[1:-1]
+    lower = val.lower()
+    if lower == "true":
+        return True
+    if lower == "false":
+        return False
+    return val
+
+
+def parse_voice_profile(path: Path) -> dict[str, Any]:
+    """Parse needed fields from voice_profile.yaml using Python stdlib only."""
+    profile: dict[str, Any] = {
+        "default_region": "PK-UK-Hybrid",
+        "active_register": "Editorial",
+        "hard_bans": [],
+        "sub_profiles": {},
+    }
+    if not path.is_file():
+        return profile
+
+    lines = path.read_text(encoding="utf-8").splitlines()
+    section_stack: list[tuple[int, str]] = []
+    current_list_key: str | None = None
+    current_list_indent: int = -1
+
+    for raw_line in lines:
+        if not raw_line.strip() or raw_line.lstrip().startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        stripped = raw_line.strip()
+
+        if stripped.startswith("- "):
+            if current_list_key == "hard_bans" and indent >= current_list_indent:
+                item = _strip_yaml_comment_and_quotes(stripped[2:])
+                if isinstance(item, str) and item:
+                    profile["hard_bans"].append(item)
+            continue
+
+        current_list_key = None
+        while section_stack and section_stack[-1][0] >= indent:
+            section_stack.pop()
+
+        if ":" not in stripped:
+            continue
+
+        key, rest = stripped.split(":", 1)
+        key = key.strip()
+        rest = rest.strip()
+
+        if not rest:
+            section_stack.append((indent, key))
+            if key == "hard_bans":
+                current_list_key = "hard_bans"
+                current_list_indent = indent
+            elif len(section_stack) >= 2 and section_stack[-2][1] == "sub_profiles":
+                profile["sub_profiles"].setdefault(key, {})
+            continue
+
+        val = _strip_yaml_comment_and_quotes(rest)
+        path_keys = [name for _, name in section_stack]
+
+        if path_keys == ["voice_profile"]:
+            if key in ("default_region", "active_register"):
+                profile[key] = str(val)
+        elif (
+            len(path_keys) == 3
+            and path_keys[0] == "voice_profile"
+            and path_keys[1] == "sub_profiles"
+        ):
+            sub_name = path_keys[2]
+            profile["sub_profiles"].setdefault(sub_name, {})[key] = val
+
+    return profile
+
+
+def check_hard_bans(text: str, hard_bans: list[str]) -> list[str]:
+    """Check banned phrases and the 'not just X, it's Y' rhetorical template."""
+    hits: list[str] = []
+    lowered = text.lower()
+    normalized_quotes = lowered.replace("’", "'")
+
+    for ban in hard_bans:
+        ban_clean = ban.strip()
+        if not ban_clean:
+            continue
+        if "x" in ban_clean.lower() and "not just" in ban_clean.lower():
+            # Match common "not just <anything>, it's / it is <anything>" clichés.
+            pattern = re.compile(
+                r"\b(?:it['’]?s\s+)?not\s+(?:just|only)\b[^.!?\n]{1,80}[,;—-]\s*(?:it['’]?s|it\s+is)\b",
+                re.IGNORECASE,
+            )
+            if pattern.search(text):
+                hits.append(ban_clean)
+            continue
+
+        escaped = re.escape(ban_clean.lower())
+        if re.match(r"^[a-z0-9]", ban_clean.lower()) and re.search(r"[a-z0-9]$", ban_clean.lower()):
+            pat = re.compile(rf"\b{escaped}\b", re.IGNORECASE)
+            if pat.search(normalized_quotes):
+                hits.append(ban_clean)
+        elif ban_clean.lower() in normalized_quotes:
+            hits.append(ban_clean)
+
+    # Always enforce the rhetorical cliché check even if omitted from custom bans.
+    cliche_pat = re.compile(
+        r"\b(?:it['’]?s\s+)?not\s+(?:just|only)\b[^.!?\n]{1,80}[,;—-]\s*(?:it['’]?s|it\s+is)\b",
+        re.IGNORECASE,
+    )
+    if cliche_pat.search(text) and not any("not just" in h.lower() for h in hits):
+        hits.append("not just X, it's Y")
+
+    return hits
+
+
+def split_sentences(text: str) -> list[str]:
+    """Split prose into sentences while ignoring decimals and common abbreviations."""
+    protected = text
+    for abbr in ABBREVIATIONS:
+        escaped = re.escape(abbr)
+        protected = re.sub(
+            rf"(?i)\b{escaped}",
+            lambda m: m.group(0).replace(".", "<DOT>"),
+            protected,
+        )
+    protected = re.sub(r"(?<=\d)\.(?=\d)", "<DOT>", protected)
+
+    raw_parts = re.split(r"(?<=[.!?])\s+|\n{2,}", protected.strip())
+    sentences: list[str] = []
+    for part in raw_parts:
+        restored = part.replace("<DOT>", ".").strip()
+        words = re.findall(r"[A-Za-z0-9'’-]+", restored)
+        if words:
+            sentences.append(restored)
+    return sentences
+
+
+def check_sentence_variance(text: str) -> dict[str, Any]:
+    """Compute sentence length statistics and flag low burstiness."""
+    sentences = split_sentences(text)
+    lengths = [len(re.findall(r"[A-Za-z0-9'’-]+", s)) for s in sentences]
+    count = len(lengths)
+    if count == 0:
+        return {"count": 0, "mean": 0.0, "stdev": 0.0, "min": 0, "max": 0, "low_burstiness": False}
+
+    mean_len = round(statistics.mean(lengths), 2)
+    stdev_len = round(statistics.stdev(lengths), 2) if count >= 2 else 0.0
+    low_burstiness = count >= 4 and stdev_len < 3.5
+    return {
+        "count": count,
+        "mean": mean_len,
+        "stdev": stdev_len,
+        "min": min(lengths),
+        "max": max(lengths),
+        "lengths": lengths,
+        "low_burstiness": low_burstiness,
+    }
+
+
+def check_em_dashes(text: str) -> dict[str, Any]:
+    """Count em-dashes and spaced double-hyphens against word-count threshold."""
+    word_count = len(re.findall(r"[A-Za-z0-9'’-]+", text))
+    em_count = text.count("—") + len(re.findall(r"(?<!-)\s--\s(?!-)", text))
+    threshold = max(2, word_count // 120)
+    return {
+        "count": em_count,
+        "threshold": threshold,
+        "word_count": word_count,
+        "overuse": em_count > threshold,
+    }
+
+
+def check_spelling_bleed(text: str, region: str) -> list[dict[str, str]]:
+    """Detect unambiguous US vs UK spelling mismatches for the active region."""
+    tokens = re.findall(r"\b[A-Za-z]+\b", text)
+    us_to_uk = {us: uk for us, uk in US_TO_UK_BASES}
+    uk_to_us = {uk: us for us, uk in US_TO_UK_BASES}
+
+    mismatches: list[dict[str, str]] = []
+    seen: set[str] = set()
+
+    for tok in tokens:
+        low = tok.lower()
+        if region in ("UK", "PK-UK-Hybrid"):
+            if low in us_to_uk and low not in seen:
+                seen.add(low)
+                mismatches.append({"found": tok, "expected": us_to_uk[low], "rule": f"UK spelling ({region})"})
+        elif region == "US":
+            if low in uk_to_us and low not in seen:
+                seen.add(low)
+                mismatches.append({"found": tok, "expected": uk_to_us[low], "rule": "US spelling (US)"})
+
+    return mismatches
+
+
+def check_academic_contractions(text: str, register: str) -> list[str]:
+    """Flag contractions when the active register is Academic."""
+    if register != "Academic":
+        return []
+    normalized = text.replace("’", "'")
+    found: list[str] = []
+    for contraction in ACADEMIC_CONTRACTIONS:
+        pat = re.compile(rf"\b{re.escape(contraction)}\b", re.IGNORECASE)
+        for match in pat.finditer(normalized):
+            val = match.group(0)
+            if val not in found:
+                found.append(val)
+    return found
+
+
+def check_ocr_tags(text: str) -> list[str]:
+    """Detect unresolved OCR uncertainty tags."""
+    matches = re.findall(r"\[(?:ILLEGIBLE|VERIFY|INFERRED)(?::[^\]]*)?\]", text)
+    return matches
+
+
+def check_invisible_marks(text: str) -> list[str]:
+    """Detect zero-width and soft-hyphen characters."""
+    found: list[str] = []
+    for ch, label in INVISIBLE_MARKS.items():
+        if ch in text:
+            found.append(f"{label} x{text.count(ch)}")
+    return found
+
+
+def run_audit(
+    text: str,
+    profile_path: Path,
+    register_override: str | None = None,
+    region_override: str | None = None,
+) -> dict[str, Any]:
+    """Execute all deterministic draft checks and return structured report."""
+    profile = parse_voice_profile(profile_path)
+    register = register_override or str(profile.get("active_register", "Editorial"))
+    sub_cfg = profile.get("sub_profiles", {}).get(register, {})
+    region = region_override or str(
+        sub_cfg.get("region_override") or profile.get("default_region", "PK-UK-Hybrid")
+    )
+
+    hard_bans_hits = check_hard_bans(text, profile.get("hard_bans", []))
+    variance = check_sentence_variance(text)
+    em_dashes = check_em_dashes(text)
+    spelling_bleed = check_spelling_bleed(text, region)
+    contractions = check_academic_contractions(text, register)
+    ocr_tags = check_ocr_tags(text)
+    invisible_marks = check_invisible_marks(text)
+
+    issues: list[dict[str, Any]] = []
+    if hard_bans_hits:
+        issues.append({"code": "HARD_BANS", "details": hard_bans_hits})
+    if variance["low_burstiness"]:
+        issues.append({
+            "code": "LOW_BURSTINESS",
+            "details": f"stdev={variance['stdev']} (< 3.5 across {variance['count']} sentences)",
+        })
+    if em_dashes["overuse"]:
+        issues.append({
+            "code": "EM_DASH_OVERUSE",
+            "details": f"count={em_dashes['count']} > threshold={em_dashes['threshold']}",
+        })
+    if spelling_bleed:
+        issues.append({"code": "SPELLING_BLEED", "details": spelling_bleed})
+    if contractions:
+        issues.append({"code": "ACADEMIC_CONTRACTIONS", "details": contractions})
+    if ocr_tags:
+        issues.append({"code": "UNRESOLVED_OCR_TAGS", "details": ocr_tags})
+    if invisible_marks:
+        issues.append({"code": "INVISIBLE_AI_MARKS", "details": invisible_marks})
+
+    return {
+        "status": "FAIL" if issues else "PASS",
+        "register": register,
+        "region": region,
+        "metrics": {
+            "word_count": em_dashes["word_count"],
+            "sentences": variance["count"],
+            "mean_sentence_words": variance["mean"],
+            "sentence_stdev": variance["stdev"],
+            "min_sentence_words": variance["min"],
+            "max_sentence_words": variance["max"],
+            "em_dashes": em_dashes["count"],
+        },
+        "issues": issues,
+    }
+
+
+def _format_human_report(report: dict[str, Any]) -> str:
+    """Format audit result for CLI display."""
+    m = report["metrics"]
+    lines = [
+        f"STATUS: {report['status']} | Register: {report['register']} | Region: {report['region']}",
+        (
+            f"METRICS: words={m['word_count']}, sentences={m['sentences']}, "
+            f"mean={m['mean_sentence_words']}w, stdev={m['sentence_stdev']}w, "
+            f"range={m['min_sentence_words']}-{m['max_sentence_words']}w, em_dashes={m['em_dashes']}"
+        ),
+    ]
+    if report["issues"]:
+        lines.append("ISSUES:")
+        for issue in report["issues"]:
+            lines.append(f"  - {issue['code']}: {issue['details']}")
+    else:
+        lines.append("ISSUES: none")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+    default_profile = Path(__file__).resolve().parent.parent / "profiles" / "voice_profile.yaml"
+    parser = argparse.ArgumentParser(description="Audit draft text against Texter voice rules.")
+    parser.add_argument("--profile", type=Path, default=default_profile, help="Path to voice_profile.yaml")
+    parser.add_argument("--register", choices=VALID_REGISTERS, help="Active register override")
+    parser.add_argument("--region", choices=VALID_REGIONS, help="Active region override")
+    parser.add_argument("--file", type=Path, help="Read draft text from file")
+    parser.add_argument("--text", type=str, help="Inline draft text to audit")
+    parser.add_argument("--json", action="store_true", help="Emit JSON output")
+    args = parser.parse_args(argv)
+
+    if args.text is not None:
+        draft_text = args.text
+    elif args.file is not None:
+        draft_text = args.file.read_text(encoding="utf-8")
+    elif not sys.stdin.isatty():
+        draft_text = sys.stdin.read()
+    else:
+        parser.error("Provide --text, --file, or pipe draft text on stdin.")
+        return 2
+
+    report = run_audit(
+        text=draft_text,
+        profile_path=args.profile,
+        register_override=args.register,
+        region_override=args.region,
+    )
+
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(_format_human_report(report))
+
+    return 0 if report["status"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

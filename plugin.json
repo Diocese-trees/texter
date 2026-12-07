@@ -1,0 +1,26 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "texter",
+  "displayName": "Texter",
+  "version": "2.0.0",
+  "description": "Personal voice humanizer, surgical proofreader, anti-parrot next-sentence predictor, and handwriting OCR parser.",
+  "logo": "assets/logo.svg",
+  "category": "Productivity",
+  "keywords": [
+    "writing",
+    "humanizer",
+    "voice",
+    "proofread",
+    "ocr",
+    "editorial",
+    "academic"
+  ],
+  "suggestedPrompts": [
+    "Calibrate my Texter voice profile using the 8-question diagnostic",
+    "Humanize this draft in my Editorial voice",
+    "Parse and clean these handwritten notes"
+  ],
+  "skills": [
+    "./skills/texter"
+  ]
+}

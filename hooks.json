@@ -1,0 +1,11 @@
+{
+  "texter-voice-anchor": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python ./hooks/session_start.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

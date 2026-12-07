@@ -1,0 +1,6 @@
+{
+  "name": "texter",
+  "version": "2.0.0",
+  "description": "Personal voice humanizer, surgical proofreader, anti-parrot next-sentence predictor, and handwriting OCR parser.",
+  "contextFileName": "GEMINI.md"
+}
