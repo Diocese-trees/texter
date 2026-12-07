@@ -6,6 +6,9 @@
   "description": "Personal voice humanizer, surgical proofreader, anti-parrot next-sentence predictor, and handwriting OCR parser.",
   "logo": "assets/logo.svg",
   "category": "Productivity",
+  "license": "MIT",
+  "homepage": "https://github.com/Diocese-trees/texter",
+  "repository": "https://github.com/Diocese-trees/texter",
   "keywords": [
     "writing",
     "humanizer",
