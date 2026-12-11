@@ -206,9 +206,13 @@ class AuditorBugTests(unittest.TestCase):
             self.assertEqual(subprocess.run(missing, capture_output=True).returncode, 2)
 
     def test_skill_archive_matches_source(self) -> None:
-        with zipfile.ZipFile(REPO_ROOT / "texter.skill") as archive:
-            for name in archive.namelist():
-                self.assertEqual(archive.read(name), (SKILL_DIR / name).read_bytes(), name)
+        expected = {p.relative_to(SKILL_DIR).as_posix() for p in SKILL_DIR.rglob("*")
+                    if p.is_file() and p.suffix in {".md", ".py"}}
+        for target in ("texter.skill", "downloads/texter-gemini-upload.zip"):
+            with zipfile.ZipFile(REPO_ROOT / target) as archive:
+                self.assertEqual(set(archive.namelist()), expected, target)
+                for name in expected:
+                    self.assertEqual(archive.read(name), (SKILL_DIR / name).read_bytes(), name)
 
 
 class SessionStartHookTests(unittest.TestCase):

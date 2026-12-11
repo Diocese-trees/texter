@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build texter.skill and dist/texter-gemini-upload.zip from skills/texter/."""
+"""Build texter.skill and downloads/texter-gemini-upload.zip from skills/texter/."""
 
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ def main() -> int:
         p for p in SKILL.rglob("*")
         if p.is_file() and not p.is_symlink() and p.suffix in {".md", ".py"}
     )
-    (ROOT / "dist").mkdir(exist_ok=True)
-    for target in (ROOT / "texter.skill", ROOT / "dist" / "texter-gemini-upload.zip"):
+    (ROOT / "downloads").mkdir(exist_ok=True)
+    for target in (ROOT / "texter.skill", ROOT / "downloads" / "texter-gemini-upload.zip"):
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
             for path in files:
                 archive.write(path, path.relative_to(SKILL).as_posix())

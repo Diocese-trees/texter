@@ -6,6 +6,23 @@ Two practical notes up front. CLI sessions need `/skills reload` (or a fresh ses
 
 ---
 
+## Easy Start (No Coding)
+
+This works in ChatGPT, Claude, Gemini and most other chat apps. If you are not old enough to have an account, ask a grown-up to do it with you.
+
+1. **Click this link:** [Texter instructions](adapters/SYSTEM_PROMPT_SINGLE_FILE.md).
+2. **Press the copy button.** It looks like two small squares, near the top right of the page.
+3. **Open your chat app** and start a new chat.
+4. **Paste.** Hold `Ctrl` and press `V`. On a Mac, hold `Command` and press `V`. On a phone, press and hold the message box, then tap **Paste**.
+5. **Press send.**
+6. **Type `rewrite all`, then paste your writing under it.** Press send again.
+
+Done! Texter now rewrites your words. If you open a new chat, do these steps again.
+
+> Never paste passwords or secrets into a chat app.
+
+---
+
 ## Works With Any LLM
 
 Texter is plain Markdown plus two standard-library Python scripts, so any model that accepts a system prompt or pasted instructions can use it. Output quality depends on the model you pick.
@@ -47,11 +64,11 @@ In chat, you do not need rigid slash commands. Use natural triggers whenever you
 
 ## Choose the Right Package
 
-Uploading the multi-platform repository zip directly into Gemini Web fails because Gemini Web requires `SKILL.md` at the root and accepts only `.md` and `.py` files inside the skill bundle. Pick the package built for your tool. Build the upload files first with `python3 scripts/package.py`, which writes them to `dist/`:
+Uploading the multi-platform repository zip directly into Gemini Web fails because Gemini Web requires `SKILL.md` at the root and accepts only `.md` and `.py` files inside the skill bundle. Pick the package built for your tool. The ready-made upload file is in `downloads/`:
 
 | Target Platform | What to Use | Why |
 | :--- | :--- | :--- |
-| **Gemini Web Skills** (`gemini.google.com`) | `dist/texter-gemini-upload.zip` | Places `SKILL.md` at the root with strictly `.md` and `.py` files. |
+| **Gemini Web Skills** (`gemini.google.com`) | `downloads/texter-gemini-upload.zip` | Places `SKILL.md` at the root with strictly `.md` and `.py` files. |
 | **Gemini CLI** | GitHub URL (`--path skills/texter`) or `texter.skill` | Validated `.skill` package or live repo install. |
 | **Antigravity** | Full `texter/` folder | Includes `plugin.json`, `SessionStart` hook, and conditional rule. |
 | **Claude Code / Codex / Cursor** | `skills/texter/` + `CLAUDE.md`, `AGENTS.md`, or `.cursor/rules/texter.mdc` | Matches each harness's native skill and hook layout. |
@@ -62,9 +79,16 @@ Uploading the multi-platform repository zip directly into Gemini Web fails becau
 ## Step-by-Step Installation
 
 ### 1. Gemini Web Skills (`gemini.google.com`)
-1. Run `python3 scripts/package.py`. Do **not** upload the whole repository here.
-2. Open **Skills** in Gemini Web and upload `dist/texter-gemini-upload.zip`.
-3. Using a **Gem** instead? Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Gem Instructions**, optionally attach `skills/texter/references/voice-profile.md` under **Knowledge**, and save.
+
+Google limits Skills to people aged 18 or over with a personal account and a Google AI Pro or Ultra plan, with **Keep activity** on. It is not offered in the UK, the European Economic Area, Switzerland or Nigeria ([Google's help page](https://support.google.com/gemini/answer/17094296)). If that rules you out, use **Easy Start** above.
+
+1. **Download this file:** [texter-gemini-upload.zip](https://github.com/Diocese-trees/texter/raw/main/downloads/texter-gemini-upload.zip). Do not unzip it.
+2. **Go to** [gemini.google.com](https://gemini.google.com).
+3. On the left, click **Switch to Spark**, then **Skills**.
+4. At the top, click **Upload**.
+5. Pick the file you downloaded, then click **Open**.
+6. At the top, click **Create**.
+7. To use it, type `/` and choose **texter**.
 
 ### 2. Gemini CLI
 1. Install straight from GitHub:
@@ -142,8 +166,27 @@ A security review of version 2.2 is recorded in [SECURITY.md](SECURITY.md), incl
 
 | Symptom | Likely Cause | Fix |
 | :--- | :--- | :--- |
-| Gemini Web says `SKILL.md` is missing or files are incompatible | The repository, `texter.skill`, or a folder holding `__pycache__` was uploaded | Run `python3 scripts/package.py` and upload `dist/texter-gemini-upload.zip`. |
+| Gemini Web says `SKILL.md` is missing or files are incompatible | The repository, `texter.skill`, or a folder holding `__pycache__` was uploaded | Upload `downloads/texter-gemini-upload.zip` as it is. |
 | Gemini CLI does not list `texter` after installing | Open session has not reloaded the skills registry | Run `/skills reload` inside Gemini CLI, then `/skills list`. |
 | `gemini skills link` fails on Windows with a symlink error | Windows Developer Mode is off for symlinks | Run `gemini skills install path/to/texter.skill --scope user` instead. |
 | `python` is not found or opens Python 2 on macOS/Linux | Default `python` points to Python 2 or is unaliased | Use `python3` instead (`audit_draft.py` and hooks support both). |
 | Hook fails or emits nothing in Claude Code / Antigravity | Old CRLF checkout or missing Python 3 on `PATH` | Re-sync with `.gitattributes` LF endings and confirm `python3 --version` or `py -3 --version`. |
+
+---
+
+## Coming Next
+
+These features are planned and **not built yet**. Details sit in [ROADMAP.md](ROADMAP.md).
+
+| Planned feature | What you would get |
+| :--- | :--- |
+| Safer releases | A ready-to-download file with every version, and personal profiles kept out of the repo |
+| Model test results | A table showing which models keep your facts intact |
+| Voice from samples | A profile built from your real writing |
+| More spelling, regions and styles | Fewer misses, and new styles without code changes |
+
+---
+
+## Feedback
+
+Found a bug or want a feature? Email Abdul Hadi at [abdulhadi.45879@gmail.com](mailto:abdulhadi.45879@gmail.com). Say which app you used and what happened. Please leave out private writing and passwords.
