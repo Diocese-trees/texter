@@ -15,6 +15,7 @@ import threading
 import time
 import unittest
 import urllib.error
+import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
@@ -166,6 +167,48 @@ class HardeningTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class AuditorBugTests(unittest.TestCase):
+    """Regression tests for auditor false positives, misses and profile loading."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.audit = _load_module("texter_audit_bugs", AUDIT_SCRIPT)
+
+    def _codes(self, text: str, register: str = "Editorial", region: str = "UK") -> set[str]:
+        profile = SKILL_DIR / "references" / "voice-profile.md"
+        return {i["code"] for i in self.audit.run_audit(text, profile, register, region)["issues"]}
+
+    def test_no_false_positives(self) -> None:
+        self.assertEqual(self._codes("It was humorous."), set())
+        self.assertEqual(self._codes("He said \u201canalyze behavior\u201d aloud."), set())
+        self.assertEqual(self._codes("Family: \U0001F468\u200d\U0001F469"), set())
+        self.assertEqual(self._codes("Two analyses agree.", region="US"), set())
+
+    def test_previous_misses_are_caught(self) -> None:
+        self.assertIn("SPELLING_BLEED", self._codes("We analyzed it."))
+        self.assertIn("HARD_BANS", self._codes("This delves deep."))
+        self.assertIn("HARD_BANS", self._codes("We are delving."))
+        self.assertIn("ACADEMIC_CONTRACTIONS", self._codes("She's here.", "Academic"))
+        self.assertIn("INVISIBLE_AI_MARKS", self._codes("zero\u200dwidth"))
+
+    def test_profile_sources(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "voice-profile.md").write_text(
+                '```yaml\nvoice_profile:\n  baseline:\n    hard_bans: ["synergy"]\n```\n',
+                encoding="utf-8",
+            )
+            base = [sys.executable, "-B", str(AUDIT_SCRIPT), "--text", "synergy"]
+            env = {**os.environ, "PLUGIN_DATA": tmp}
+            self.assertEqual(subprocess.run(base, env=env, capture_output=True).returncode, 1)
+            missing = [*base, "--profile", str(Path(tmp, "none.md"))]
+            self.assertEqual(subprocess.run(missing, capture_output=True).returncode, 2)
+
+    def test_skill_archive_matches_source(self) -> None:
+        with zipfile.ZipFile(REPO_ROOT / "texter.skill") as archive:
+            for name in archive.namelist():
+                self.assertEqual(archive.read(name), (SKILL_DIR / name).read_bytes(), name)
 
 
 class SessionStartHookTests(unittest.TestCase):

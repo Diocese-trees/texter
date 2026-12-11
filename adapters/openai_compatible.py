@@ -12,6 +12,7 @@ Your draft and the Texter system prompt are sent to TEXTER_BASE_URL.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -62,7 +63,10 @@ def complete(base_url: str, model: str, api_key: str, draft: str) -> str:
         handlers.append(urllib.request.ProxyHandler({}))  # keep localhost traffic local
     with urllib.request.build_opener(*handlers).open(request, timeout=180) as response:
         reply = json.loads(response.read(MAX_REPLY_BYTES))
-    return str(reply["choices"][0]["message"]["content"])
+    content = reply["choices"][0]["message"]["content"]
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError("The server returned no text.")
+    return content
 
 
 def main() -> int:
@@ -85,7 +89,8 @@ def main() -> int:
             raise ValueError("Draft is larger than 2 MB.")
         key = os.environ.get("TEXTER_API_KEY", "").strip()
         print(complete(base_url, model, key, data.decode("utf-8")))
-    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, IndexError, TypeError,
+            http.client.HTTPException) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 0

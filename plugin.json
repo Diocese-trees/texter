@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "texter",
   "displayName": "Texter",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Personal voice humanizer, surgical proofreader, anti-parrot next-sentence predictor, and handwriting OCR parser.",
   "logo": "assets/logo.svg",
   "category": "Productivity",

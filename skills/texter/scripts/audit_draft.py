@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import statistics
 import sys
@@ -23,7 +24,7 @@ MAX_PROFILE_BYTES = 64 * 1024
 
 FENCED_CODE_RE = re.compile(r"```.*?```", re.DOTALL)
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
-DOUBLE_QUOTED_RE = re.compile(r'"[^"\n]*"')
+DOUBLE_QUOTED_RE = re.compile(r'"[^"\n]*"|“[^“”\n]*”')
 CLICHE_RE = re.compile(
     r"\b(?:it['’]?s\s+)?not\s+(?:just|only)\b[^.!?\n]{1,80}[,;—-]\s*(?:it['’]?s|it\s+is)\b",
     re.IGNORECASE,
@@ -61,7 +62,6 @@ US_TO_UK_BASES: list[tuple[str, str]] = [
     ("honors", "honours"),
     ("honored", "honoured"),
     ("humor", "humour"),
-    ("humorous", "humourous"),
     ("labor", "labour"),
     ("labors", "labours"),
     ("maximize", "maximise"),
@@ -111,6 +111,17 @@ US_TO_UK_BASES: list[tuple[str, str]] = [
     ("visualizing", "visualising"),
 ]
 
+# Inflections the base list lacks. "analyses" is left out of the reverse direction
+# because it is also the US plural of "analysis".
+EXTRA_US_TO_UK = [
+    (us + suffix, uk + suffix)
+    for us, uk in (("analyz", "analys"), ("summariz", "summaris"), ("emphasiz", "emphasis"),
+                   ("maximiz", "maximis"), ("minimiz", "minimis"), ("optimiz", "optimis"),
+                   ("utiliz", "utilis"), ("visualiz", "visualis"))
+    for suffix in ("ed", "es", "ing")
+]
+
+
 ACADEMIC_CONTRACTIONS = (
     "don't",
     "can't",
@@ -132,6 +143,8 @@ ACADEMIC_CONTRACTIONS = (
     "shouldn't",
     "i'm",
     "let's",
+    "he's",
+    "she's",
     "that's",
     "there's",
     "here's",
@@ -291,6 +304,15 @@ def parse_voice_profile(path: Path) -> dict[str, Any]:
         key = key.strip()
         rest = rest.strip()
 
+        if key == "hard_bans" and rest.startswith("["):
+            flow = _strip_yaml_comment_and_quotes(rest)
+            if isinstance(flow, str) and flow.endswith("]"):
+                for quoted_d, quoted_s, bare in re.findall(r""""([^"]*)"|'([^']*)'|([^,\[\]"']+)""", flow):
+                    item = (quoted_d or quoted_s or bare).strip()
+                    if item:
+                        profile["hard_bans"].append(item)
+                continue
+
         if not rest:
             section_stack.append((indent, key))
             if key == "hard_bans":
@@ -342,6 +364,10 @@ def check_hard_bans(text: str, hard_bans: list[str]) -> list[str]:
 
         escaped = re.escape(ban_clean.lower())
         if re.match(r"^[a-z0-9]", ban_clean.lower()) and re.search(r"[a-z0-9]$", ban_clean.lower()):
+            if ban_clean.isalpha():
+                word = ban_clean.lower()
+                stem = re.escape(word[:-1] if word.endswith("e") else word)
+                escaped = rf"(?:{escaped}(?:s|d)?|{stem}(?:ed|ing))"
             pat = re.compile(rf"\b{escaped}\b", re.IGNORECASE)
             if pat.search(normalized_quotes):
                 hits.append(ban_clean)
@@ -415,8 +441,8 @@ def check_spelling_bleed(text: str, region: str) -> list[dict[str, str]]:
     prose = INLINE_CODE_RE.sub(" ", text)
     prose = DOUBLE_QUOTED_RE.sub(" ", prose)
     tokens = re.findall(r"\b[A-Za-z]+\b", prose)
-    us_to_uk = {us: uk for us, uk in US_TO_UK_BASES}
-    uk_to_us = {uk: us for us, uk in US_TO_UK_BASES}
+    us_to_uk = dict(US_TO_UK_BASES + EXTRA_US_TO_UK)
+    uk_to_us = {uk: us for us, uk in us_to_uk.items() if uk != "analyses"}
 
     mismatches: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -459,8 +485,12 @@ def check_invisible_marks(text: str) -> list[str]:
     """Detect zero-width and soft-hyphen characters."""
     found: list[str] = []
     for ch, label in INVISIBLE_MARKS.items():
-        if ch in text:
-            found.append(f"{label} x{text.count(ch)}")
+        hits = [m.start() for m in re.finditer(ch, text)]
+        if ch in ("\u200c", "\u200d"):
+            # Joiners are legitimate inside emoji and scripts such as Urdu.
+            hits = [i for i in hits if all(c.isascii() for c in text[max(i - 1, 0):i + 2:2])]
+        if hits:
+            found.append(f"{label} x{len(hits)}")
     return found
 
 
@@ -559,6 +589,12 @@ def main(argv: list[str] | None = None) -> int:
     md_profile = skill_root / "references" / "voice-profile.md"
     yaml_profile = skill_root / "profiles" / "voice_profile.yaml"
     default_profile = md_profile if md_profile.is_file() or not yaml_profile.is_file() else yaml_profile
+    plugin_data = os.environ.get("PLUGIN_DATA", "").strip()
+    if plugin_data:
+        for name in ("voice-profile.md", "voice_profile.yaml"):
+            if (Path(plugin_data) / name).is_file():
+                default_profile = Path(plugin_data) / name
+                break
     parser = argparse.ArgumentParser(description="Audit draft text against Texter voice rules.")
     parser.add_argument("--profile", type=Path, default=default_profile, help="Path to voice-profile.md or voice_profile.yaml")
     parser.add_argument("--register", choices=VALID_REGISTERS, help="Active register override")
@@ -569,6 +605,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if not args.profile.is_file():
+            raise ValueError(f"Profile not found: {args.profile}")
         if args.text is not None:
             if len(args.text.encode("utf-8")) > MAX_TEXT_BYTES:
                 raise ValueError(f"--text exceeds max allowed size ({MAX_TEXT_BYTES} bytes).")
