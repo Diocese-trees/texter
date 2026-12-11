@@ -6,6 +6,17 @@ Two practical notes up front. CLI sessions need `/skills reload` (or a fresh ses
 
 ---
 
+## Download
+
+| File | Use it when |
+| :--- | :--- |
+| [**texter.zip**](https://github.com/Diocese-trees/texter/raw/main/downloads/texter.zip) | Your app asks for a `.zip` (Gemini Skills, for example). |
+| [**texter.skill**](https://github.com/Diocese-trees/texter/raw/main/downloads/texter.skill) | Your app accepts `.skill` files. |
+
+Both hold the same skill. Apps that load skills from a folder need you to unzip `texter.zip` into a new folder called `texter` inside their skills folder. No skill support? Use **Easy Start** below.
+
+---
+
 ## Easy Start (No Coding)
 
 This works in ChatGPT, Claude, Gemini and most other chat apps. If you are not old enough to have an account, ask a grown-up to do it with you.
@@ -68,8 +79,8 @@ Uploading the multi-platform repository zip directly into Gemini Web fails becau
 
 | Target Platform | What to Use | Why |
 | :--- | :--- | :--- |
-| **Gemini Web Skills** (`gemini.google.com`) | `downloads/texter-gemini-upload.zip` | Places `SKILL.md` at the root with strictly `.md` and `.py` files. |
-| **Gemini CLI** | GitHub URL (`--path skills/texter`) or `texter.skill` | Validated `.skill` package or live repo install. |
+| **Gemini Web Skills** (`gemini.google.com`) | `downloads/texter.zip` | Places `SKILL.md` at the root with strictly `.md` and `.py` files. |
+| **Gemini CLI** | GitHub URL (`--path skills/texter`) or `downloads/texter.skill` | Validated `.skill` package or live repo install. |
 | **Antigravity** | Full `texter/` folder | Includes `plugin.json`, `SessionStart` hook, and conditional rule. |
 | **Claude Code / Codex / Cursor** | `skills/texter/` + `CLAUDE.md`, `AGENTS.md`, or `.cursor/rules/texter.mdc` | Matches each harness's native skill and hook layout. |
 | **Gems / Custom GPTs / Claude.ai / APIs** | `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` | Self-contained prompt for chats and APIs without local script access. |
@@ -82,7 +93,7 @@ Uploading the multi-platform repository zip directly into Gemini Web fails becau
 
 Google limits Skills to people aged 18 or over with a personal account and a Google AI Pro or Ultra plan, with **Keep activity** on. It is not offered in the UK, the European Economic Area, Switzerland or Nigeria ([Google's help page](https://support.google.com/gemini/answer/17094296)). If that rules you out, use **Easy Start** above.
 
-1. **Download this file:** [texter-gemini-upload.zip](https://github.com/Diocese-trees/texter/raw/main/downloads/texter-gemini-upload.zip). Do not unzip it.
+1. **Download this file:** [texter.zip](https://github.com/Diocese-trees/texter/raw/main/downloads/texter.zip). Do not unzip it.
 2. **Go to** [gemini.google.com](https://gemini.google.com).
 3. On the left, click **Switch to Spark**, then **Skills**.
 4. At the top, click **Upload**.
@@ -95,9 +106,9 @@ Google limits Skills to people aged 18 or over with a personal account and a Goo
    ```bash
    gemini skills install https://github.com/Diocese-trees/texter --path skills/texter --scope user
    ```
-   Or install from `texter.skill` at the root of this repository:
+   Or install from `downloads/texter.skill`:
    ```bash
-   gemini skills install path/to/texter.skill --scope user
+   gemini skills install path/to/downloads/texter.skill --scope user
    ```
    Using Antigravity too? Link instead so both tools share one live `voice-profile.md`:
    ```bash
@@ -119,7 +130,7 @@ Google limits Skills to people aged 18 or over with a personal account and a Goo
 
 ### 4. Claude Code & Claude.ai
 - **Claude Code:** Copy `skills/texter/` into `~/.claude/skills/texter/` (global) or `.claude/skills/texter/` (project). For `SessionStart` voice anchoring and repo rules, copy `hooks/` and `CLAUDE.md` (or use `.claude-plugin/plugin.json`).
-- **Claude.ai Projects:** Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Project Instructions** (or upload `texter.skill` where supported), and optionally add `skills/texter/references/voice-profile.md` to **Project Knowledge**.
+- **Claude.ai Projects:** Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Project Instructions** (or upload `downloads/texter.skill` where supported), and optionally add `skills/texter/references/voice-profile.md` to **Project Knowledge**.
 
 ### 5. ChatGPT, OpenAI Codex, Copilot CLI, Cursor, and Windsurf
 - **ChatGPT (Custom GPTs / Projects):** Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Instructions**, and optionally upload `skills/texter/references/voice-profile.md` to **Knowledge**.
@@ -166,11 +177,24 @@ A security review of version 2.2 is recorded in [SECURITY.md](SECURITY.md), incl
 
 | Symptom | Likely Cause | Fix |
 | :--- | :--- | :--- |
-| Gemini Web says `SKILL.md` is missing or files are incompatible | The repository, `texter.skill`, or a folder holding `__pycache__` was uploaded | Upload `downloads/texter-gemini-upload.zip` as it is. |
+| Gemini Web says `SKILL.md` is missing or files are incompatible | The repository, `texter.skill`, or a folder holding `__pycache__` was uploaded | Upload `downloads/texter.zip` as it is. |
 | Gemini CLI does not list `texter` after installing | Open session has not reloaded the skills registry | Run `/skills reload` inside Gemini CLI, then `/skills list`. |
-| `gemini skills link` fails on Windows with a symlink error | Windows Developer Mode is off for symlinks | Run `gemini skills install path/to/texter.skill --scope user` instead. |
+| `gemini skills link` fails on Windows with a symlink error | Windows Developer Mode is off for symlinks | Run `gemini skills install path/to/downloads/texter.skill --scope user` instead. |
 | `python` is not found or opens Python 2 on macOS/Linux | Default `python` points to Python 2 or is unaliased | Use `python3` instead (`audit_draft.py` and hooks support both). |
 | Hook fails or emits nothing in Claude Code / Antigravity | Old CRLF checkout or missing Python 3 on `PATH` | Re-sync with `.gitattributes` LF endings and confirm `python3 --version` or `py -3 --version`. |
+
+---
+
+## What Is in This Repo
+
+| Path | What it holds |
+| :--- | :--- |
+| [`downloads/`](downloads) | Ready-made `.zip` and `.skill` files |
+| [`skills/texter/`](skills/texter) | The skill itself, readable file by file |
+| [`adapters/`](adapters) | Copy-and-paste prompt and API scripts |
+| [`hooks/`](hooks), [`rules/`](rules) | Session start and rule files for coding agents |
+| [`scripts/`](scripts), [`tests/`](tests) | Packaging script and automated tests |
+| [`SECURITY.md`](SECURITY.md), [`ROADMAP.md`](ROADMAP.md) | Security review and plans |
 
 ---
 

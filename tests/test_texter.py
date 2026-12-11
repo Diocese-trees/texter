@@ -208,7 +208,7 @@ class AuditorBugTests(unittest.TestCase):
     def test_skill_archive_matches_source(self) -> None:
         expected = {p.relative_to(SKILL_DIR).as_posix() for p in SKILL_DIR.rglob("*")
                     if p.is_file() and p.suffix in {".md", ".py"}}
-        for target in ("texter.skill", "downloads/texter-gemini-upload.zip"):
+        for target in ("downloads/texter.skill", "downloads/texter.zip"):
             with zipfile.ZipFile(REPO_ROOT / target) as archive:
                 self.assertEqual(set(archive.namelist()), expected, target)
                 for name in expected:

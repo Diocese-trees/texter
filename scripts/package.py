@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build texter.skill and downloads/texter-gemini-upload.zip from skills/texter/."""
+"""Build downloads/texter.skill and downloads/texter.zip from skills/texter/."""
 
 from __future__ import annotations
 
@@ -22,10 +22,13 @@ def main() -> int:
         if p.is_file() and not p.is_symlink() and p.suffix in {".md", ".py"}
     )
     (ROOT / "downloads").mkdir(exist_ok=True)
-    for target in (ROOT / "texter.skill", ROOT / "downloads" / "texter-gemini-upload.zip"):
-        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+    for target in (ROOT / "downloads" / "texter.skill", ROOT / "downloads" / "texter.zip"):
+        with zipfile.ZipFile(target, "w") as archive:
             for path in files:
-                archive.write(path, path.relative_to(SKILL).as_posix())
+                # Fixed timestamp, so rebuilding unchanged sources gives identical files.
+                info = zipfile.ZipInfo(path.relative_to(SKILL).as_posix(), (2026, 1, 1, 0, 0, 0))
+                info.external_attr = 0o644 << 16
+                archive.writestr(info, path.read_bytes(), zipfile.ZIP_DEFLATED)
         print(f"Wrote {target.relative_to(ROOT)}")
     return 0
 
