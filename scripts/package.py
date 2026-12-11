@@ -45,6 +45,8 @@ def _gemini_files() -> dict[str, bytes]:
     files["SKILL.md"] = text.replace("Deterministic Audit", "Final Check").encode("utf-8")
     matrix = "references/region-register-matrix.md"
     files[matrix] = files[matrix].replace(b"run `audit_draft.py` on", b"re-read")
+    guide = "references/diagnostic.md"
+    files[guide] = files[guide].replace(b"and run `audit_draft.py`.", b"and check it by reading.")
     return files
 
 

@@ -59,5 +59,5 @@ Once the user provides diagnostic answers and/or writing samples:
    - Update `owner`, `default_region`, `active_register`, `baseline`, and `sub_profiles`.
    - Set `calibration_status: calibrated`.
 4. **Run 1-Paragraph Live Verification:**
-   - Rewrite a short generic AI paragraph using the updated `voice-profile.md` and run `audit_draft.py`.
+   - Rewrite a short generic AI paragraph using the updated `voice-profile.md` and check it by reading.
    - Ask the user to confirm or tweak (`that's wrong` / `it should be...`) before locking the profile.
