@@ -25,5 +25,8 @@
   ],
   "skills": [
     "./skills/texter"
-  ]
+  ],
+  "author": {
+    "name": "Abdul Hadi Lakhpatwala"
+  }
 }

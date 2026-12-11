@@ -4,5 +4,8 @@
   "description": "Personal voice humanizer, surgical proofreader, anti-parrot next-sentence predictor, and handwriting OCR parser.",
   "skills": [
     "./skills/texter"
-  ]
+  ],
+  "author": {
+    "name": "Abdul Hadi Lakhpatwala"
+  }
 }

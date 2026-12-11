@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" alt="Texter logo" width="160"></p>
+
 # Texter v2.2
 
 **Texter turns stiff AI drafts, scattered notes, and photographed notebook pages into prose that sounds like you.** It strips out predictable filler, locks your numbers and citations, and adapts across US, UK, and Pakistani-Hybrid registers without external Python packages.
@@ -214,3 +216,9 @@ These features are planned and **not built yet**. Details sit in [ROADMAP.md](RO
 ## Feedback
 
 Found a bug or want a feature? Email Abdul Hadi at [abdulhadi.45879@gmail.com](mailto:abdulhadi.45879@gmail.com). Say which app you used and what happened. Please leave out private writing and passwords.
+
+---
+
+## Copyright
+
+Copyright (c) 2026 Abdul Hadi Lakhpatwala. Code is under the [MIT License](LICENSE). The logo, name and brand identity are reserved; see [NOTICE.md](NOTICE.md).
