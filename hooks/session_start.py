@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 MAX_PROFILE_BYTES = 8192
-TAG_BREAKOUT_RE = re.compile(r"</?texter_voice_anchor>|```", re.IGNORECASE)
+FENCE_RE = re.compile(r"`{3,}")
 
 
 def _configure_utf8_stdio() -> None:
@@ -60,10 +60,12 @@ def _resolve_profile_source(plugin_root: Path) -> tuple[Path, str] | None:
 
 def _sanitize_yaml_content(raw_text: str) -> str:
     """Strip fence breakouts, tag breakouts, and non-printable control characters."""
-    cleaned = TAG_BREAKOUT_RE.sub("", raw_text)
+    # Drop control characters first so they cannot hide a fence from the next step.
     cleaned = "".join(
-        ch for ch in cleaned if ch in ("\n", "\t") or (ord(ch) >= 32 and ord(ch) != 127)
+        ch for ch in raw_text if ch in ("\n", "\t") or (ord(ch) >= 32 and ord(ch) != 127)
     )
+    # Replace rather than delete: deleting can splice a new tag from the leftovers.
+    cleaned = FENCE_RE.sub("'", cleaned).replace("<", "\u2039")
     lines = [
         line
         for line in cleaned.splitlines()
@@ -74,7 +76,8 @@ def _sanitize_yaml_content(raw_text: str) -> str:
 
 def _extract_yaml_content(profile_path: Path) -> str:
     """Read bounded profile text and extract sanitized YAML lines."""
-    raw_bytes = profile_path.read_bytes()[:MAX_PROFILE_BYTES]
+    with profile_path.open("rb") as handle:
+        raw_bytes = handle.read(MAX_PROFILE_BYTES)
     raw_text = raw_bytes.decode("utf-8", errors="replace")
     if profile_path.suffix.lower() == ".md":
         match = re.search(r"```yaml\s*\n(.*?)\n```", raw_text, re.DOTALL | re.IGNORECASE)

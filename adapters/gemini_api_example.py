@@ -45,10 +45,9 @@ def main() -> int:
     run_audit = _load_audit_runner(plugin_root)
 
     client = genai.Client()
-    # Set TEXTER_DISABLE_STORAGE=1 to opt out of server-side interaction storage
-    # (`store=False` is recommended for single-turn confidential drafts; `store=True`
-    # is required when chaining turns via previous_interaction_id).
-    store_interactions = os.environ.get("TEXTER_DISABLE_STORAGE", "").strip() != "1"
+    # Server-side storage is off unless TEXTER_ENABLE_STORAGE=1. Chaining a second
+    # turn through previous_interaction_id needs storage.
+    store_interactions = os.environ.get("TEXTER_ENABLE_STORAGE", "").strip() == "1"
 
     draft_to_humanize = (
         "Humanize this in Editorial register, PK-UK-Hybrid region:\n\n"
@@ -87,6 +86,7 @@ def main() -> int:
         model="gemini-4-hydrogen",
         system_instruction=system_instruction,
         previous_interaction_id=turn1.id,
+        store=True,
         input="what next?",
     )
     print("\n=== Turn 2 (what next?) ===")

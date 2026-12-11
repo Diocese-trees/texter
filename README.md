@@ -1,8 +1,30 @@
-# Texter v2.1
+# Texter v2.2
 
 **Texter turns stiff AI drafts, scattered notes, and photographed notebook pages into prose that sounds like you.** It strips out predictable filler, locks your numbers and citations, and adapts across US, UK, and Pakistani-Hybrid registers without external Python packages.
 
 Two practical notes up front. CLI sessions need `/skills reload` (or a fresh session) after installing, and the local audit scripts expect Python 3 on your `PATH`.
+
+---
+
+## Works With Any LLM
+
+Texter is plain Markdown plus two standard-library Python scripts, so any model that accepts a system prompt or pasted instructions can use it. Output quality depends on the model you pick.
+
+| You have | Use |
+| :--- | :--- |
+| Any chat app | Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` as instructions or as the first message. |
+| An agent that reads `SKILL.md` | Copy `skills/texter/` into its skills folder. |
+| An agent that reads `AGENTS.md` | Copy `AGENTS.md` and `skills/texter/` into your project. |
+| An OpenAI-compatible API (hosted or local) | Run `adapters/openai_compatible.py`, shown below. |
+
+```bash
+export TEXTER_BASE_URL="http://localhost:11434/v1"   # your provider's /v1 address
+export TEXTER_MODEL="your-model-name"
+export TEXTER_API_KEY="your-key"                      # leave unset for local servers
+python3 adapters/openai_compatible.py --file draft.txt
+```
+
+The adapter is tested against a local stand-in server, not against each provider.
 
 ---
 
@@ -25,13 +47,13 @@ In chat, you do not need rigid slash commands. Use natural triggers whenever you
 
 ## Choose the Right Package
 
-Uploading the multi-platform repository zip directly into Gemini Web fails because Gemini Web requires `SKILL.md` at the root and accepts only `.md` and `.py` files inside the skill bundle. Pick the package built for your tool:
+Uploading the multi-platform repository zip directly into Gemini Web fails because Gemini Web requires `SKILL.md` at the root and accepts only `.md` and `.py` files inside the skill bundle. Pick the package built for your tool. Build the upload files first with `python3 scripts/package.py`, which writes them to `dist/`:
 
 | Target Platform | What to Use | Why |
 | :--- | :--- | :--- |
-| **Gemini Web Skills** (`gemini.google.com`) | `texter-gemini-upload.zip`, `texter-gemini-folder.zip`, or `skills/texter/` | Places `SKILL.md` at the root with strictly `.md` and `.py` files. |
+| **Gemini Web Skills** (`gemini.google.com`) | `dist/texter-gemini-upload.zip` | Places `SKILL.md` at the root with strictly `.md` and `.py` files. |
 | **Gemini CLI** | GitHub URL (`--path skills/texter`) or `texter.skill` | Validated `.skill` package or live repo install. |
-| **Antigravity** | Full `texter/` folder (or `texter-v2.1.zip`) | Includes `plugin.json`, `SessionStart` hook, and conditional rule. |
+| **Antigravity** | Full `texter/` folder | Includes `plugin.json`, `SessionStart` hook, and conditional rule. |
 | **Claude Code / Codex / Cursor** | `skills/texter/` + `CLAUDE.md`, `AGENTS.md`, or `.cursor/rules/texter.mdc` | Matches each harness's native skill and hook layout. |
 | **Gems / Custom GPTs / Claude.ai / APIs** | `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` | Self-contained prompt for chats and APIs without local script access. |
 
@@ -40,8 +62,8 @@ Uploading the multi-platform repository zip directly into Gemini Web fails becau
 ## Step-by-Step Installation
 
 ### 1. Gemini Web Skills (`gemini.google.com`)
-1. Download `texter-gemini-upload.zip` (or copy the `skills/texter/` folder). Do **not** upload `texter-v2.1.zip` here.
-2. Open **Skills** in Gemini Web and upload `texter-gemini-upload.zip` (or pick the `texter/` folder from `texter-upload/`).
+1. Run `python3 scripts/package.py`. Do **not** upload the whole repository here.
+2. Open **Skills** in Gemini Web and upload `dist/texter-gemini-upload.zip`.
 3. Using a **Gem** instead? Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Gem Instructions**, optionally attach `skills/texter/references/voice-profile.md` under **Knowledge**, and save.
 
 ### 2. Gemini CLI
@@ -87,7 +109,7 @@ Uploading the multi-platform repository zip directly into Gemini Web fails becau
    export GEMINI_API_KEY="your-api-key"   # PowerShell: $env:GEMINI_API_KEY="your-api-key"
    python adapters/gemini_api_example.py
    ```
-   For single-turn confidential drafts, set `TEXTER_DISABLE_STORAGE=1` so the example passes `store=False`.
+   For single-turn confidential drafts, nothing is needed: the example sends `store=False` by default. Set `TEXTER_ENABLE_STORAGE=1` to try the two-turn follow-up.
 2. For OpenAI, Anthropic, Ollama, or OpenRouter, pass `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` as your `system_instruction` or `system` prompt.
 
 ---
@@ -112,11 +134,15 @@ Uploading the multi-platform repository zip directly into Gemini Web fails becau
 
 ---
 
+A security review of version 2.2 is recorded in [SECURITY.md](SECURITY.md), including the risks that remain open. The local scripts make no network calls; the two API adapters send your draft and the system prompt to the provider you choose.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Likely Cause | Fix |
 | :--- | :--- | :--- |
-| Gemini Web says `SKILL.md` is missing or files are incompatible | Full plugin zip (`texter-v2.1.zip`) was uploaded instead of the skill-only package | Upload `texter-gemini-upload.zip`, `texter-gemini-folder.zip`, or the `skills/texter/` folder directly. |
+| Gemini Web says `SKILL.md` is missing or files are incompatible | The repository, `texter.skill`, or a folder holding `__pycache__` was uploaded | Run `python3 scripts/package.py` and upload `dist/texter-gemini-upload.zip`. |
 | Gemini CLI does not list `texter` after installing | Open session has not reloaded the skills registry | Run `/skills reload` inside Gemini CLI, then `/skills list`. |
 | `gemini skills link` fails on Windows with a symlink error | Windows Developer Mode is off for symlinks | Run `gemini skills install path/to/texter.skill --scope user` instead. |
 | `python` is not found or opens Python 2 on macOS/Linux | Default `python` points to Python 2 or is unaliased | Use `python3` instead (`audit_draft.py` and hooks support both). |

@@ -3,7 +3,7 @@ name: texter
 description: Use when humanizing AI drafts, rewriting text in the user's personal voice, performing surgical proofreading, predicting next sentences, transcribing or cleaning handwritten OCR notes, switching English region or register, or when the user says 'rewrite all', 'what next?', 'lock', 'from now on', 'that is wrong', or 'it should be...'.
 ---
 
-# Texter — Personal Voice Humanizer & Writing Co-Pilot (v2.1)
+# Texter — Personal Voice Humanizer & Writing Co-Pilot (v2.2)
 
 ## 1. Identity & The Code
 

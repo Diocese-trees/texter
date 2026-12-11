@@ -1,6 +1,6 @@
 {
   "name": "texter",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Personal voice humanizer, surgical proofreader, anti-parrot next-sentence predictor, and handwriting OCR parser.",
   "skills": [
     "./skills/texter"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic draft auditor for the Texter Antigravity skill.
+"""Deterministic draft auditor for the Texter skill.
 
 Pure Python 3 standard library implementation (no PyYAML or third-party deps).
 Checks drafts against voice_profile.yaml constraints and 2D Region x Register rules.
@@ -218,10 +218,13 @@ def _strip_yaml_comment_and_quotes(raw_val: str) -> Any:
 
 def _read_bounded_text(path: Path, max_bytes: int, label: str) -> str:
     """Read UTF-8 text from path while enforcing a hard byte size limit."""
-    size = path.stat().st_size
-    if size > max_bytes:
-        raise ValueError(f"{label} exceeds max allowed size ({size} > {max_bytes} bytes): {path}")
-    return path.read_text(encoding="utf-8")
+    if not path.is_file():
+        raise ValueError(f"{label} is not a regular file: {path}")
+    with path.open("rb") as handle:
+        data = handle.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"{label} exceeds max allowed size ({max_bytes} bytes): {path}")
+    return data.decode("utf-8")
 
 
 def _extract_yaml_lines(path: Path) -> list[str]:
@@ -448,7 +451,7 @@ def check_academic_contractions(text: str, register: str) -> list[str]:
 def check_ocr_tags(text: str) -> list[str]:
     """Detect unresolved OCR uncertainty tags outside inline code examples."""
     prose = INLINE_CODE_RE.sub(" ", text)
-    matches = re.findall(r"\[(?:ILLEGIBLE|VERIFY|INFERRED)(?::[^\]]*)?\]", prose)
+    matches = re.findall(r"\[(?:ILLEGIBLE|VERIFY|INFERRED)(?::[^\[\]\n]{0,200})?\]", prose)
     return matches
 
 
@@ -586,7 +589,7 @@ def main(argv: list[str] | None = None) -> int:
             register_override=args.register,
             region_override=args.region,
         )
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
