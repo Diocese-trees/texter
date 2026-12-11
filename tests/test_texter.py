@@ -205,14 +205,28 @@ class AuditorBugTests(unittest.TestCase):
             missing = [*base, "--profile", str(Path(tmp, "none.md"))]
             self.assertEqual(subprocess.run(missing, capture_output=True).returncode, 2)
 
-    def test_skill_archive_matches_source(self) -> None:
-        expected = {p.relative_to(SKILL_DIR).as_posix() for p in SKILL_DIR.rglob("*")
-                    if p.is_file() and p.suffix in {".md", ".py"}}
-        for target in ("downloads/texter.skill", "downloads/texter.zip"):
-            with zipfile.ZipFile(REPO_ROOT / target) as archive:
-                self.assertEqual(set(archive.namelist()), expected, target)
-                for name in expected:
-                    self.assertEqual(archive.read(name), (SKILL_DIR / name).read_bytes(), name)
+    def test_downloads_match_sources(self) -> None:
+        pkg = _load_module("texter_package", REPO_ROOT / "scripts" / "package.py")
+        self.assertEqual((REPO_ROOT / "SKILL.md").read_bytes(), pkg._root_skill())
+        for app, (files, prefix, extras) in pkg.build_plan().items():
+            folder = REPO_ROOT / "downloads" / app
+            for name, data in extras.items():
+                self.assertEqual((folder / name).read_bytes(), data, app)
+            on_disk = {p.relative_to(folder / "texter").as_posix(): p.read_bytes()
+                       for p in (folder / "texter").rglob("*") if p.is_file()}
+            self.assertEqual(on_disk, files, app)
+            with zipfile.ZipFile(folder / f"texter-{app}.zip") as archive:
+                self.assertEqual({n: archive.read(n) for n in archive.namelist()},
+                                 {prefix + n: d for n, d in files.items()}, app)
+
+    def test_gemini_web_build_has_no_code(self) -> None:
+        folder = REPO_ROOT / "downloads" / "gemini-web" / "texter"
+        for path in folder.rglob("*"):
+            if path.is_file():
+                self.assertEqual(path.suffix, ".md")
+                text = path.read_text(encoding="utf-8").lower()
+                for word in ("python", "audit_draft", "scripts/", "shell"):
+                    self.assertNotIn(word, text, path.name)
 
 
 class SessionStartHookTests(unittest.TestCase):
