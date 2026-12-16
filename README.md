@@ -92,24 +92,7 @@ Google limits Skills to people aged 18 or over with a personal account and a Goo
 6. At the top, click **Create**.
 7. To use it, type `/` and choose **texter**.
 
-### 2. Gemini CLI
-1. Install straight from GitHub:
-   ```bash
-   gemini skills install https://github.com/Diocese-trees/texter --path downloads/gemini-web/texter --scope user
-   ```
-   Or install from a downloaded copy of the repository:
-   ```bash
-   gemini skills install path/to/downloads/gemini-web/texter --scope user
-   ```
-   Using Antigravity too? Link instead so both tools share one live `voice-profile.md`:
-   ```bash
-   gemini skills link path/to/texter/downloads/gemini-web/texter --scope user
-   ```
-2. Inside any open Gemini CLI session, run `/skills reload`, then `/skills list` (or `gemini skills list --all` in a terminal) to confirm `texter [Enabled]`.
-
-The Gemini downloads contain instructions only and no code, so there is no Gemini extension to install.
-
-### 3. Antigravity (Native Plugin)
+### 2. Antigravity (Native Plugin)
 
 The Antigravity download leaves out the session start hook because of the path risk noted in [SECURITY.md](SECURITY.md). Texter still reads your profile when it runs.
 
@@ -120,16 +103,16 @@ The Antigravity download leaves out the session start hook because of the path r
 2. Restart or reload Antigravity, then check **Plugins Manager** to confirm **Texter** is active.
 3. This download has no startup hook. Texter reads your voice profile when you use it.
 
-### 4. Claude Code & Claude.ai
+### 3. Claude Code & Claude.ai
 - **Claude Code:** Copy `skills/texter/` into `~/.claude/skills/texter/` (global) or `.claude/skills/texter/` (project). For `SessionStart` voice anchoring and repo rules, copy `hooks/` and `CLAUDE.md` (or use `.claude-plugin/plugin.json`).
 - **Claude.ai Projects:** Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Project Instructions** (or upload the Claude zip as a skill), and optionally add `skills/texter/references/voice-profile.md` to **Project Knowledge**.
 
-### 5. ChatGPT, OpenAI Codex, Copilot CLI, Cursor, and Windsurf
+### 4. ChatGPT, OpenAI Codex, Copilot CLI, Cursor, and Windsurf
 - **ChatGPT (Custom GPTs / Projects):** Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Instructions**, and optionally upload `skills/texter/references/voice-profile.md` to **Knowledge**.
 - **Codex & Copilot CLI:** Copy `skills/texter/` into `~/.agents/skills/texter/` (or `.agents/skills/texter/`), and optionally drop `AGENTS.md` in your repo root.
 - **Cursor & Windsurf:** Drag `.cursor/rules/texter.mdc` into `.cursor/rules/` (`alwaysApply: false`), or drop `AGENTS.md` at the project root.
 
-### 6. Gemini API & Other APIs
+### 5. Gemini API & Other APIs
 1. For the Gemini API, or any other API, pass the text of `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` as your `system_instruction` (Gemini) or `system` prompt. Texter ships no Gemini code.
 2. For OpenAI-compatible servers, see `adapters/openai_compatible.py` above. It is not part of the Gemini downloads.
 
@@ -164,8 +147,6 @@ A security review of version 2.2 is recorded in [SECURITY.md](SECURITY.md), incl
 | Symptom | Likely Cause | Fix |
 | :--- | :--- | :--- |
 | Gemini Web says it cannot run scripts, or files are incompatible | A build with Python, or the whole repository, was uploaded | Remove it and upload `downloads/gemini-web/texter-gemini-web.zip`. |
-| Gemini CLI does not list `texter` after installing | Open session has not reloaded the skills registry | Run `/skills reload` inside Gemini CLI, then `/skills list`. |
-| `gemini skills link` fails on Windows with a symlink error | Windows Developer Mode is off for symlinks | Run `gemini skills install path/to/downloads/gemini-web/texter --scope user` instead. |
 | `python` is not found or opens Python 2 on macOS/Linux | Default `python` points to Python 2 or is unaliased | Use `python3` instead (`audit_draft.py` and hooks support both). |
 | Hook fails or emits nothing in Claude Code / Antigravity | Old CRLF checkout or missing Python 3 on `PATH` | Re-sync with `.gitattributes` LF endings and confirm `python3 --version` or `py -3 --version`. |
 
