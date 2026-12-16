@@ -118,7 +118,7 @@ The Antigravity download leaves out the session start hook because of the path r
    - **macOS / Linux:** `~/.gemini/config/plugins/texter/`
    - **Project-only:** `.agents/plugins/texter/`
 2. Restart or reload Antigravity, then check **Plugins Manager** to confirm **Texter** is active.
-3. New conversations run `hooks/session_start.py` automatically to pin your active profile.
+3. This download has no startup hook. Texter reads your voice profile when you use it.
 
 ### 4. Claude Code & Claude.ai
 - **Claude Code:** Copy `skills/texter/` into `~/.claude/skills/texter/` (global) or `.claude/skills/texter/` (project). For `SessionStart` voice anchoring and repo rules, copy `hooks/` and `CLAUDE.md` (or use `.claude-plugin/plugin.json`).
