@@ -106,10 +106,8 @@ Google limits Skills to people aged 18 or over with a personal account and a Goo
    gemini skills link path/to/texter/downloads/gemini-web/texter --scope user
    ```
 2. Inside any open Gemini CLI session, run `/skills reload`, then `/skills list` (or `gemini skills list --all` in a terminal) to confirm `texter [Enabled]`.
-3. Want the full extension instead? Run:
-   ```bash
-   gemini extensions install https://github.com/Diocese-trees/texter
-   ```
+
+The Gemini downloads contain instructions only and no code, so there is no Gemini extension to install.
 
 ### 3. Antigravity (Native Plugin)
 
@@ -131,15 +129,9 @@ The Antigravity download leaves out the session start hook because of the path r
 - **Codex & Copilot CLI:** Copy `skills/texter/` into `~/.agents/skills/texter/` (or `.agents/skills/texter/`), and optionally drop `AGENTS.md` in your repo root.
 - **Cursor & Windsurf:** Drag `.cursor/rules/texter.mdc` into `.cursor/rules/` (`alwaysApply: false`), or drop `AGENTS.md` at the project root.
 
-### 6. Gemini 4 Interactions API & Other APIs
-1. For Gemini 4 (`google-genai >= 3.5.0`):
-   ```bash
-   pip install -U "google-genai>=3.5.0"
-   export GEMINI_API_KEY="your-api-key"   # PowerShell: $env:GEMINI_API_KEY="your-api-key"
-   python adapters/gemini_api_example.py
-   ```
-   For single-turn confidential drafts, nothing is needed: the example sends `store=False` by default. Set `TEXTER_ENABLE_STORAGE=1` to try the two-turn follow-up.
-2. For OpenAI, Anthropic, Ollama, or OpenRouter, pass `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` as your `system_instruction` or `system` prompt.
+### 6. Gemini API & Other APIs
+1. For the Gemini API, or any other API, pass the text of `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` as your `system_instruction` (Gemini) or `system` prompt. Texter ships no Gemini code.
+2. For OpenAI-compatible servers, see `adapters/openai_compatible.py` above. It is not part of the Gemini downloads.
 
 ---
 

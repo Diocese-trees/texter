@@ -10,7 +10,7 @@ Reviewed 11 December 2026 with AI assistance (Claude). Scope: every tracked sour
 | Medium | A draft with many unclosed `[VERIFY:` tags made `audit_draft.py` run in quadratic time (160 KB took 14 seconds). | The tag pattern is now bounded. |
 | Low | `--file` trusted the reported file size, so an endless device such as `/dev/zero` was read without limit. | Only regular files are accepted and reads are capped. |
 | Low | The session hook read a whole profile into memory before truncating it. | It reads at most 8 KB. |
-| Privacy | The Gemini example stored interactions on the server by default. | Storage is now opt-in. |
+| Privacy | The Gemini example stored interactions on the server by default. | Storage is now opt-in. The example was later removed. |
 
 ## Open risks
 

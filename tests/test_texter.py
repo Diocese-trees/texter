@@ -320,7 +320,7 @@ class SessionStartHookTests(unittest.TestCase):
 
 
 class PackagingAndAdapterTests(unittest.TestCase):
-    """Tests for skill layout, metadata, portability, and gemini_api_example.py."""
+    """Tests for skill layout, metadata, and portability."""
 
     def test_skill_dir_contains_only_lf_md_and_py(self) -> None:
         files = [p for p in SKILL_DIR.rglob("*") if p.is_file()]
@@ -339,22 +339,9 @@ class PackagingAndAdapterTests(unittest.TestCase):
         self.assertIsNotNone(desc_m)
         self.assertLessEqual(len(desc_m.group(1).strip()), 1024)
 
-    def test_gemini_api_example_ast_and_sdk_compliance(self) -> None:
-        ex_path = REPO_ROOT / "adapters" / "gemini_api_example.py"
-        src = ex_path.read_text(encoding="utf-8")
-        tree = ast.parse(src, filename=str(ex_path))
-        imported = {
-            alias.name
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Import)
-            for alias in node.names
-        }
-        self.assertNotIn("sys", imported)
-        self.assertIn("from google import genai", src)
-        self.assertIn("client.interactions.create", src)
-        self.assertIn("gemini-4-hydrogen", src)
-        for legacy in ("google-generativeai", "generateContent", "gemini-2.5", "gemini-2.0", "gemini-1.5"):
-            self.assertNotIn(legacy, src)
+    def test_no_gemini_code_in_repo(self) -> None:
+        self.assertFalse((REPO_ROOT / "adapters" / "gemini_api_example.py").exists())
+        self.assertFalse((REPO_ROOT / "gemini-extension.json").exists())
 
 
 if __name__ == "__main__":
