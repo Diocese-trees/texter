@@ -165,13 +165,13 @@ A security review of version 2.2 is recorded in [SECURITY.md](SECURITY.md), incl
 | [`adapters/`](adapters) | Copy-and-paste prompt and API scripts |
 | [`hooks/`](hooks), [`rules/`](rules) | Session start and rule files for coding agents |
 | [`scripts/`](scripts), [`tests/`](tests) | Packaging script and automated tests |
-| [`SECURITY.md`](SECURITY.md), [`ROADMAP.md`](ROADMAP.md) | Security review and plans |
+| [`SECURITY.md`](SECURITY.md), [`FEATURESET.md`](FEATURESET.md), [`FUTUREROADMAP.md`](FUTUREROADMAP.md) | Security review, what is built, and future plans |
 
 ---
 
 ## Coming Next
 
-These features are planned and **not built yet**. Details sit in [ROADMAP.md](ROADMAP.md).
+These features are planned and **not built yet**. Details sit in [FUTUREROADMAP.md](FUTUREROADMAP.md); what exists today is in [FEATURESET.md](FEATURESET.md).
 
 | Planned feature | What you would get |
 | :--- | :--- |
