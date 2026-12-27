@@ -18,6 +18,8 @@ Two practical notes up front. CLI sessions need `/skills reload` (or a fresh ses
 | **ChatGPT** | [Download](https://github.com/Diocese-trees/texter/raw/main/downloads/chatgpt/texter-chatgpt.zip) | [`downloads/chatgpt/`](downloads/chatgpt) | Open **Plugins > Skills** and upload. No Skills there? Paste `downloads/chatgpt/instructions.md` into a Project. |
 | **Others** | [Download](https://github.com/Diocese-trees/texter/raw/main/downloads/others/texter-others.zip) | [`downloads/others/`](downloads/others) | Unzip into the app's skills folder, or paste `downloads/others/instructions.md`. |
 
+**Just want the zips?** The [`universal/`](universal) folder holds one zip per app and nothing else (no scripts, no `.cmd` files): [Claude](https://github.com/Diocese-trees/texter/raw/main/universal/texter-claude.zip), [Gemini web](https://github.com/Diocese-trees/texter/raw/main/universal/texter-gemini-web.zip), [Antigravity](https://github.com/Diocese-trees/texter/raw/main/universal/texter-antigravity.zip), [ChatGPT](https://github.com/Diocese-trees/texter/raw/main/universal/texter-chatgpt.zip), [Others](https://github.com/Diocese-trees/texter/raw/main/universal/texter-others.zip).
+
 **Drag and drop from this page:** [`SKILL.md`](SKILL.md) is the whole of Texter in one file, for apps that accept a single skill file. Do not upload a zip of the entire repository, because apps expect one skill, not a project.
 
 ---
@@ -104,7 +106,7 @@ The Antigravity download leaves out the session start hook because of the path r
 3. This download has no startup hook. Texter reads your voice profile when you use it.
 
 ### 3. Claude Code & Claude.ai
-- **Claude Code:** Copy `skills/texter/` into `~/.claude/skills/texter/` (global) or `.claude/skills/texter/` (project). For `SessionStart` voice anchoring and repo rules, copy `hooks/` and `CLAUDE.md` (or use `.claude-plugin/plugin.json`).
+- **Claude Code:** Copy `skills/texter/` into `~/.claude/skills/texter/` (global) or `.claude/skills/texter/` (project). For `SessionStart` voice anchoring and repo rules, copy `hooks/` and `CLAUDE.md` (no `.cmd` file is needed; the hook calls Python directly) (or use `.claude-plugin/plugin.json`).
 - **Claude.ai Projects:** Paste `adapters/SYSTEM_PROMPT_SINGLE_FILE.md` into **Project Instructions** (or upload the Claude zip as a skill), and optionally add `skills/texter/references/voice-profile.md` to **Project Knowledge**.
 
 ### 4. ChatGPT, OpenAI Codex, Copilot CLI, Cursor, and Windsurf
@@ -157,6 +159,7 @@ A security review of version 2.2 is recorded in [SECURITY.md](SECURITY.md), incl
 | Path | What it holds |
 | :--- | :--- |
 | [`SKILL.md`](SKILL.md) | One-file version for drag and drop |
+| [`universal/`](universal) | One zip per app, nothing else |
 | [`downloads/`](downloads) | Ready-made folder and zip for each app |
 | [`skills/texter/`](skills/texter) | The skill itself, readable file by file |
 | [`adapters/`](adapters) | Copy-and-paste prompt and API scripts |

@@ -25,7 +25,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SKILL_DIR = REPO_ROOT / "skills" / "texter"
 AUDIT_SCRIPT = SKILL_DIR / "scripts" / "audit_draft.py"
 HOOK_SCRIPT = REPO_ROOT / "hooks" / "session_start.py"
-RUN_HOOK_CMD = REPO_ROOT / "hooks" / "run-hook.cmd"
 
 
 def _load_module(name: str, path: Path) -> Any:
@@ -219,6 +218,23 @@ class AuditorBugTests(unittest.TestCase):
                 self.assertEqual({n: archive.read(n) for n in archive.namelist()},
                                  {prefix + n: d for n, d in files.items()}, app)
 
+    def test_universal_folder_has_only_zips_and_no_cmd_files(self) -> None:
+        pkg = _load_module("texter_package2", REPO_ROOT / "scripts" / "package.py")
+        universal = REPO_ROOT / "universal"
+        self.assertEqual({p.name for p in universal.iterdir()},
+                         {f"texter-{app}.zip" for app in pkg.build_plan()})
+        for app in pkg.build_plan():
+            self.assertEqual((universal / f"texter-{app}.zip").read_bytes(),
+                             (REPO_ROOT / "downloads" / app / f"texter-{app}.zip").read_bytes())
+        banned = {".cmd", ".bat", ".sh", ".ps1"}
+        for path in REPO_ROOT.rglob("*"):
+            if ".git" not in path.parts and path.is_file():
+                self.assertNotIn(path.suffix.lower(), banned, str(path))
+                if path.suffix == ".zip":
+                    with zipfile.ZipFile(path) as archive:
+                        for name in archive.namelist():
+                            self.assertNotIn(Path(name).suffix.lower(), banned, f"{path}:{name}")
+
     def test_gemini_web_build_has_no_code(self) -> None:
         folder = REPO_ROOT / "downloads" / "gemini-web" / "texter"
         for path in folder.rglob("*"):
@@ -230,7 +246,7 @@ class AuditorBugTests(unittest.TestCase):
 
 
 class SessionStartHookTests(unittest.TestCase):
-    """Tests for hooks/session_start.py and hooks/run-hook.cmd."""
+    """Tests for hooks/session_start.py."""
 
     def test_all_four_runtime_envelopes_and_no_local_path_leak(self) -> None:
         cases = [
@@ -301,22 +317,6 @@ class SessionStartHookTests(unittest.TestCase):
             out = hook._sanitize_yaml_content("k: " + payload)
             self.assertNotIn("<", out)
             self.assertNotIn("```", out)
-
-    def test_run_hook_cmd_lf_and_allowlist(self) -> None:
-        raw = RUN_HOOK_CMD.read_bytes()
-        self.assertNotIn(b"\r\n", raw)
-        self.assertIn(b"session_start.py", raw)
-        if os.name == "nt":
-            res = subprocess.run(
-                f'"{RUN_HOOK_CMD}" ../../../evil.py',
-                shell=True,
-                cwd=REPO_ROOT,
-                input="{}",
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(res.returncode, 0)
-            self.assertIn("injectSteps", json.loads(res.stdout))
 
 
 class PackagingAndAdapterTests(unittest.TestCase):

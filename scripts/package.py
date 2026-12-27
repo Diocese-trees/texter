@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the root SKILL.md and the per-app folders and zips under downloads/.
+"""Build the root SKILL.md, the per-app folders under downloads/, and universal/ (zips only).
 
 Edit the sources (skills/texter/, adapters/, plugin files), then run this script.
 Never edit downloads/ or the root SKILL.md by hand.
@@ -92,13 +92,17 @@ def main() -> int:
         return 1
     plan = build_plan()
     downloads = ROOT / "downloads"
+    universal = ROOT / "universal"
     shutil.rmtree(downloads, ignore_errors=True)
+    shutil.rmtree(universal, ignore_errors=True)
+    universal.mkdir()
     for app, (files, prefix, extras) in plan.items():
         folder = downloads / app
         for name, data in {**{f"texter/{n}": d for n, d in files.items()}, **extras}.items():
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_bytes(data)
         _write_zip(folder / f"texter-{app}.zip", files, prefix)
+        shutil.copyfile(folder / f"texter-{app}.zip", universal / f"texter-{app}.zip")
         print(f"Wrote downloads/{app}/")
     (ROOT / "SKILL.md").write_bytes(_root_skill())
     print("Wrote SKILL.md")
